@@ -4,6 +4,7 @@ import { projectReport, reportFindings, validateSceneFiles } from "../scenes/rep
 import { validateProjectConfig, validateRegistries } from "../scenes/validate.js";
 import { requireDir } from "../project/walk.js";
 import { findingsPayload, payloadWithBaseline, registriesPayload } from "../baseline-payload.js";
+import { PAGING_ARGS, pagePayload } from "./paging.js";
 import { guard } from "./result.js";
 
 export const BASELINE_ARG = z
@@ -19,6 +20,7 @@ export const BASELINE_ARG = z
 const ROOT_ARG = {
   path: z.string().min(1).describe("Path to the Godot project root"),
   baseline: BASELINE_ARG,
+  ...PAGING_ARGS,
 };
 
 const READ_ONLY = { readOnlyHint: true, openWorldHint: false } as const;
@@ -36,11 +38,11 @@ export function registerSceneTools(server: McpServer): void {
       inputSchema: ROOT_ARG,
       annotations: READ_ONLY,
     },
-    async ({ path, baseline }) =>
+    async ({ path, baseline, ...paging }) =>
       guard(async () => {
         requireDir(path);
         const findings = await validateSceneFiles(path);
-        return payloadWithBaseline(path, findingsPayload(path, findings), findings, baseline);
+        return pagePayload("findings", payloadWithBaseline(path, findingsPayload(path, findings), findings, baseline), paging);
       }),
   );
 
@@ -53,11 +55,11 @@ export function registerSceneTools(server: McpServer): void {
       inputSchema: ROOT_ARG,
       annotations: READ_ONLY,
     },
-    async ({ path, baseline }) =>
+    async ({ path, baseline, ...paging }) =>
       guard(() => {
         requireDir(path);
         const findings = validateProjectConfig(path);
-        return payloadWithBaseline(path, findingsPayload(path, findings), findings, baseline);
+        return pagePayload("findings", payloadWithBaseline(path, findingsPayload(path, findings), findings, baseline), paging);
       }),
   );
 
@@ -71,11 +73,11 @@ export function registerSceneTools(server: McpServer): void {
       inputSchema: ROOT_ARG,
       annotations: READ_ONLY,
     },
-    async ({ path, baseline }) =>
+    async ({ path, baseline, ...paging }) =>
       guard(() => {
         requireDir(path);
         const r = validateRegistries(path);
-        return payloadWithBaseline(path, registriesPayload(path, r), r.findings, baseline);
+        return pagePayload("registries", payloadWithBaseline(path, registriesPayload(path, r), r.findings, baseline), paging);
       }),
   );
 
@@ -84,15 +86,17 @@ export function registerSceneTools(server: McpServer): void {
     {
       description:
         "Aggregate all static checks (scenes, project config, registries, and " +
-        "GDScript lint) into one report with severity counts.",
+        "GDScript lint) into one report with severity counts. At most 500 findings are returned " +
+        "per call by default (counts stay complete); use maxFindings/offset to page, or summary " +
+        "for counts per rule, severity and file.",
       inputSchema: ROOT_ARG,
       annotations: READ_ONLY,
     },
-    async ({ path, baseline }) =>
+    async ({ path, baseline, ...paging }) =>
       guard(async () => {
         requireDir(path);
         const r = await projectReport(path);
-        return payloadWithBaseline(path, { kind: "report", payload: r }, reportFindings(r), baseline);
+        return pagePayload("report", payloadWithBaseline(path, { kind: "report", payload: r }, reportFindings(r), baseline), paging);
       }),
   );
 }

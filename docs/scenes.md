@@ -69,6 +69,12 @@ ends in `.tscn`/`.tres`/`.gd`/`.res`/`.scn`, or whose property name matches
 Aggregates all of the above plus GDScript lint into one JSON report with
 severity counts.
 
+The MCP tools return at most 500 findings per call by default; the counts
+always cover every finding. Pass `maxFindings` and `offset` to page (when
+findings are cut, the response has a `page` object with `total`, `truncated`
+and `nextOffset`), or `summary: true` for counts per rule, severity, and file
+(the 100 files with the most findings). The CLI always prints everything.
+
 ## Configuration
 
 Added to `godot-correctness.config.json` (see [config reference](./lint.md#configuration)):

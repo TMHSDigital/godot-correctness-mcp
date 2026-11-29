@@ -8,6 +8,7 @@ import { lintProject } from "../lint/project.js";
 import { requireDir } from "../project/walk.js";
 import { payloadWithBaseline } from "../baseline-payload.js";
 import { effectiveRules } from "../lint/catalog.js";
+import { PAGING_ARGS, pagePayload } from "./paging.js";
 import { guard } from "./result.js";
 import { BASELINE_ARG } from "./scenes.js";
 
@@ -52,18 +53,21 @@ export function registerLintTools(server: McpServer): void {
       description:
         "Lint every GDScript file under a project root, honoring include/exclude globs " +
         "from godot-correctness.config.json. Returns aggregated findings and severity counts, " +
-        "and the Godot version project.godot declares. Pass 'baseline' to see only new findings.",
+        "and the Godot version project.godot declares. Pass 'baseline' to see only new findings. " +
+        "At most 500 findings are returned per call by default; use maxFindings/offset to page, or " +
+        "summary for counts only.",
       inputSchema: {
         path: z.string().min(1).describe("Path to the Godot project root"),
         baseline: BASELINE_ARG,
+        ...PAGING_ARGS,
       },
       annotations: READ_ONLY,
     },
-    async ({ path, baseline }) =>
+    async ({ path, baseline, ...paging }) =>
       guard(async () => {
         requireDir(path);
         const r = await lintProject(path);
-        return payloadWithBaseline(path, { kind: "lint", payload: r }, r.findings, baseline);
+        return pagePayload("lint", payloadWithBaseline(path, { kind: "lint", payload: r }, r.findings, baseline), paging);
       }),
   );
 

@@ -241,3 +241,56 @@ describe("list_rules and baseline arguments", () => {
     expect(missing.isError).toBe(true);
   });
 });
+
+describe("bounded tool responses (#129)", () => {
+  const root = join(tmp, "many-findings");
+  beforeAll(() => {
+    mkdirSync(root, { recursive: true });
+    writeFileSync(join(root, "project.godot"), '[application]\nrun/main_scene="res://missing.tscn"\n');
+    // 12 untyped declarations per file, 3 files: 36 lint findings.
+    for (const n of ["a", "b", "c"]) {
+      writeFileSync(join(root, `${n}.gd`), Array.from({ length: 12 }, (_, i) => `var ${n}${i} = ${i}\n`).join(""));
+    }
+  });
+
+  it("returns everything unchanged when it fits", async () => {
+    const r = (await call("lint_project", { path: root })).body;
+    expect(r.findings).toHaveLength(36);
+    expect(r.page).toBeUndefined();
+  });
+
+  it("pages lint_project with maxFindings/offset and keeps counts complete", async () => {
+    const first = (await call("lint_project", { path: root, maxFindings: 10 })).body;
+    expect(first.findings).toHaveLength(10);
+    expect(first.warningCount).toBe(36);
+    expect(first.page).toEqual({ offset: 0, limit: 10, returned: 10, total: 36, truncated: true, nextOffset: 10 });
+    const last = (await call("lint_project", { path: root, maxFindings: 10, offset: 30 })).body;
+    expect(last.findings).toHaveLength(6);
+    expect(last.page).toEqual({ offset: 30, limit: 10, returned: 6, total: 36, truncated: false });
+    const all = (await call("lint_project", { path: root, maxFindings: 1000 })).body.findings;
+    expect(last.findings).toEqual(all.slice(30));
+  });
+
+  it("pages project_report across categories in output order", async () => {
+    const full = (await call("project_report", { path: root, maxFindings: 1000 })).body;
+    expect(full.project).toHaveLength(1);
+    const r = (await call("project_report", { path: root, maxFindings: 3, offset: 0 })).body;
+    // scenes (none), then project (1), then lint.
+    expect(r.project).toHaveLength(1);
+    expect(r.lint).toEqual(full.lint.slice(0, 2));
+    expect(r.totalFindings).toBe(37);
+    expect(r.page).toMatchObject({ returned: 3, total: 37, nextOffset: 3 });
+  });
+
+  it("summary mode returns counts instead of findings", async () => {
+    const r = (await call("lint_project", { path: root, summary: true })).body;
+    expect(r.findings).toEqual([]);
+    expect(r.summary).toEqual({
+      totalFindings: 36,
+      bySeverity: { warning: 36 },
+      byRule: { "untyped-declaration": 36 },
+      filesWithFindings: 3,
+      byFile: { "a.gd": 12, "b.gd": 12, "c.gd": 12 },
+    });
+  });
+});

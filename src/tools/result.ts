@@ -4,9 +4,9 @@ export type ToolResult = {
   isError?: boolean;
 };
 
-/** Successful result: `data` serialized as pretty JSON. */
+/** Successful result: `data` serialized as compact JSON (indentation can double a large response). */
 export function ok(data: unknown): ToolResult {
-  return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+  return { content: [{ type: "text", text: JSON.stringify(data) }] };
 }
 
 /** Failed result: `{ error }` JSON with `isError: true` so clients don't read it as success. */

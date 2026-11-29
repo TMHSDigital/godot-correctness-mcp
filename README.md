@@ -64,7 +64,9 @@ npx -y -p @tmhs/godot-correctness-mcp@^0.3 gdcorrect lint . --format json
 `validate_registries`, `project_report`. The lint, validate, and report tools take an
 optional `baseline` file (the one `gdcorrect --write-baseline` writes) to return only new
 findings; `list_rules` (and `gdcorrect rules`) lists every rule id with its default and
-per-project severity.
+per-project severity. Project-wide tools return at most 500 findings per call by default
+(counts always cover everything): page with `maxFindings` and `offset` (a `page` object
+appears when findings are cut), or pass `summary: true` for counts per rule, severity, and file.
 
 **Resources:** curated GDScript skill snippets under `skill://` (data-driven
 resources, signal hygiene, typed GDScript, preload vs load).

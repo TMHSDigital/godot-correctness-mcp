@@ -135,7 +135,7 @@
   },
   {
     "name": "lint_project",
-    "description": "Lint every GDScript file under a project root, honoring include/exclude globs from godot-correctness.config.json. Returns aggregated findings and severity counts, and the Godot version project.godot declares. Pass 'baseline' to see only new findings.",
+    "description": "Lint every GDScript file under a project root, honoring include/exclude globs from godot-correctness.config.json. Returns aggregated findings and severity counts, and the Godot version project.godot declares. Pass 'baseline' to see only new findings. At most 500 findings are returned per call by default; use maxFindings/offset to page, or summary for counts only.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -148,6 +148,22 @@
           "description": "Optional gdcorrect baseline file (from 'gdcorrect <cmd> --write-baseline'); relative paths resolve against the project root. When set, only findings not in the baseline are returned, plus 'baselined' and 'staleBaselineEntries' counts.",
           "type": "string",
           "minLength": 1
+        },
+        "maxFindings": {
+          "description": "Maximum number of findings to return (default 500). Counts always cover every finding; when findings are cut, a 'page' object gives the total and the next offset.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "offset": {
+          "description": "Skip this many findings, to fetch the next page (use 'page.nextOffset').",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "summary": {
+          "description": "Return counts per rule, per severity and per file (top 100) instead of the findings themselves. Useful as a first call on a large project.",
+          "type": "boolean"
         }
       },
       "required": [
@@ -186,6 +202,22 @@
           "description": "Optional gdcorrect baseline file (from 'gdcorrect <cmd> --write-baseline'); relative paths resolve against the project root. When set, only findings not in the baseline are returned, plus 'baselined' and 'staleBaselineEntries' counts.",
           "type": "string",
           "minLength": 1
+        },
+        "maxFindings": {
+          "description": "Maximum number of findings to return (default 500). Counts always cover every finding; when findings are cut, a 'page' object gives the total and the next offset.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "offset": {
+          "description": "Skip this many findings, to fetch the next page (use 'page.nextOffset').",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "summary": {
+          "description": "Return counts per rule, per severity and per file (top 100) instead of the findings themselves. Useful as a first call on a large project.",
+          "type": "boolean"
         }
       },
       "required": [
@@ -209,6 +241,22 @@
           "description": "Optional gdcorrect baseline file (from 'gdcorrect <cmd> --write-baseline'); relative paths resolve against the project root. When set, only findings not in the baseline are returned, plus 'baselined' and 'staleBaselineEntries' counts.",
           "type": "string",
           "minLength": 1
+        },
+        "maxFindings": {
+          "description": "Maximum number of findings to return (default 500). Counts always cover every finding; when findings are cut, a 'page' object gives the total and the next offset.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "offset": {
+          "description": "Skip this many findings, to fetch the next page (use 'page.nextOffset').",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "summary": {
+          "description": "Return counts per rule, per severity and per file (top 100) instead of the findings themselves. Useful as a first call on a large project.",
+          "type": "boolean"
         }
       },
       "required": [
@@ -232,6 +280,22 @@
           "description": "Optional gdcorrect baseline file (from 'gdcorrect <cmd> --write-baseline'); relative paths resolve against the project root. When set, only findings not in the baseline are returned, plus 'baselined' and 'staleBaselineEntries' counts.",
           "type": "string",
           "minLength": 1
+        },
+        "maxFindings": {
+          "description": "Maximum number of findings to return (default 500). Counts always cover every finding; when findings are cut, a 'page' object gives the total and the next offset.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "offset": {
+          "description": "Skip this many findings, to fetch the next page (use 'page.nextOffset').",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "summary": {
+          "description": "Return counts per rule, per severity and per file (top 100) instead of the findings themselves. Useful as a first call on a large project.",
+          "type": "boolean"
         }
       },
       "required": [
@@ -242,7 +306,7 @@
   },
   {
     "name": "project_report",
-    "description": "Aggregate all static checks (scenes, project config, registries, and GDScript lint) into one report with severity counts.",
+    "description": "Aggregate all static checks (scenes, project config, registries, and GDScript lint) into one report with severity counts. At most 500 findings are returned per call by default (counts stay complete); use maxFindings/offset to page, or summary for counts per rule, severity and file.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -255,6 +319,22 @@
           "description": "Optional gdcorrect baseline file (from 'gdcorrect <cmd> --write-baseline'); relative paths resolve against the project root. When set, only findings not in the baseline are returned, plus 'baselined' and 'staleBaselineEntries' counts.",
           "type": "string",
           "minLength": 1
+        },
+        "maxFindings": {
+          "description": "Maximum number of findings to return (default 500). Counts always cover every finding; when findings are cut, a 'page' object gives the total and the next offset.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "offset": {
+          "description": "Skip this many findings, to fetch the next page (use 'page.nextOffset').",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "summary": {
+          "description": "Return counts per rule, per severity and per file (top 100) instead of the findings themselves. Useful as a first call on a large project.",
+          "type": "boolean"
         }
       },
       "required": [
