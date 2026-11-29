@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { applyBaseline, createBaseline, readBaseline, writeBaseline } from "./baseline.js";
+import { applyBaseline, createBaseline, readBaseline, writeBaseline, type BaselineFile } from "./baseline.js";
 import { applyBaselineToPayload, findingsPayload, registriesPayload, type CommandPayload } from "./baseline-payload.js";
 import { isMainModule } from "./entry.js";
 import { planFixes, writeFixes } from "./lint/apply.js";
@@ -55,7 +55,7 @@ async function runCommand(
   root: string,
   cfg: ResolvedConfig,
   scope?: CheckScope,
-): Promise<CommandResult & { cmd: CommandPayload }> {
+): Promise<RunResult> {
   switch (command) {
     case "lint": {
       const r = await lintProject(root, cfg, { only: scope?.lint });
@@ -130,6 +130,8 @@ interface CliArgs {
   baseline?: string;
   writeBaseline?: string;
   failOn: string;
+  /** Whether --fail-on was given (it has a default, so failOn alone cannot tell). */
+  failOnGiven: boolean;
   /** --files (repeatable, comma-separated). */
   files: string[];
   changedSince?: string;
@@ -155,7 +157,16 @@ const VALUE_FLAGS: Record<string, "format" | "baseline" | "writeBaseline" | "fai
 
 /** Parse argv strictly: unknown options, missing values and extra arguments are usage errors. */
 export function parseArgs(argv: string[]): CliArgs {
-  const args: CliArgs = { format: "json", failOn: "error", files: [], fix: false, dryRun: false, help: false, version: false };
+  const args: CliArgs = {
+    format: "json",
+    failOn: "error",
+    failOnGiven: false,
+    files: [],
+    fix: false,
+    dryRun: false,
+    help: false,
+    version: false,
+  };
   const positional: string[] = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]!;
@@ -186,6 +197,7 @@ export function parseArgs(argv: string[]): CliArgs {
       if (!value) throw new UsageError(`Option ${name} needs a value.`);
       if (key === "files") args.files.push(...value.split(",").map((f) => f.trim()).filter(Boolean));
       else args[key] = value;
+      if (key === "failOn") args.failOnGiven = true;
       continue;
     }
     positional.push(a);
@@ -295,6 +307,84 @@ function listRules(
   }
 }
 
+type RunResult = CommandResult & { cmd: CommandPayload };
+
+/**
+ * `lint --fix`: apply the fixable findings not covered by the baseline (or,
+ * with --dry-run, print them as a diff and stop), then re-lint the rewritten
+ * files. Returns the updated result, or "dry-run" when nothing more runs.
+ */
+async function fixStep(
+  root: string,
+  res: RunResult,
+  baselineFile: BaselineFile | undefined,
+  only: Set<string> | undefined,
+  dryRun: boolean,
+  log: (s: string) => void,
+  errOut: (s: string) => void,
+): Promise<RunResult | "dry-run"> {
+  // A baseline means "leave these alone": only fix findings it does not cover.
+  const fixable = baselineFile ? applyBaseline(root, res.findings, baselineFile, only).newFindings : res.findings;
+  const plan = planFixes(root, fixable);
+  const applied = plan.reduce((n, p) => n + p.applied, 0);
+  if (dryRun) {
+    errOut(`gdcorrect: would apply ${applied} fix(es) in ${plan.length} file(s); nothing written.`);
+    log(plan.map((p) => p.diff).join("").replace(/\n$/, ""));
+    return "dry-run";
+  }
+  writeFixes(plan);
+  errOut(`gdcorrect: applied ${applied} fix(es) in ${plan.length} file(s).`);
+  if (applied === 0) return res;
+  // --fix is lint-only. Lint rules see one file at a time and the fixes only
+  // edit the file they are in, so re-linting the rewritten files is enough.
+  const changed = new Set(plan.map((p) => p.file));
+  const untouched = res.findings.filter((f) => !changed.has(f.file));
+  const partial = await lintProject(root, undefined, { only: changed });
+  const findings = [...untouched, ...partial.findings].sort(compareFindings);
+  const lint = { ...(res.payload as ProjectLintResult), findings, ...severityCounts(findings) };
+  return commandResult(root, findings, { kind: "lint", payload: lint });
+}
+
+/**
+ * The usage error for a parsed command line, or null when it is valid. Pure:
+ * every flag-combination rule lives here, so they can be read and tested in
+ * one place. (--help and --version are handled before this.)
+ */
+export function validateArgs(p: CliArgs): string | null {
+  if (p.command === "rules") {
+    // Strict CLI: flags that only apply to the check commands are an error here.
+    const stray = [
+      p.baseline !== undefined && "--baseline",
+      p.writeBaseline !== undefined && "--write-baseline",
+      p.failOnGiven && "--fail-on",
+      p.files.length > 0 && "--files",
+      p.changedSince !== undefined && "--changed-since",
+      p.fix && "--fix",
+      p.dryRun && "--dry-run",
+    ].filter((s): s is string => typeof s === "string");
+    return stray.length > 0
+      ? `gdcorrect: ${stray.join(", ")} do${stray.length === 1 ? "es" : ""} not apply to the rules command.`
+      : null;
+  }
+  if (!p.command || !COMMANDS.has(p.command) || !p.root) {
+    return p.command && !COMMANDS.has(p.command) ? `gdcorrect: unknown command: ${p.command}
+${USAGE}` : USAGE;
+  }
+  if (!isFormat(p.format)) return `Unknown format: ${p.format}. Use one of: ${FORMATS.join(", ")}.`;
+  if (!isFailOn(p.failOn)) return `Unknown --fail-on level: ${p.failOn}. Use one of: ${FAIL_ON.join(", ")}.`;
+  if (p.baseline !== undefined && p.writeBaseline !== undefined) {
+    return "gdcorrect: use either --baseline or --write-baseline, not both.";
+  }
+  if (p.dryRun && !p.fix) return "gdcorrect: --dry-run only applies with --fix.";
+  if (p.fix && (p.command !== "lint" || p.writeBaseline)) {
+    return "gdcorrect: --fix only applies to the lint command (and not with --write-baseline).";
+  }
+  if ((p.files.length > 0 || p.changedSince !== undefined) && p.writeBaseline) {
+    return "gdcorrect: --write-baseline records the whole project; drop --files/--changed-since.";
+  }
+  return null;
+}
+
 /**
  * Exit code: 0 when no finding is at or above --fail-on (default: error), 1
  * when one is, 2 on usage, config, or tool failure.
@@ -321,52 +411,14 @@ export async function runCli(
     log(readVersion());
     return 0;
   }
-  if (command === "rules") {
-    // Strict CLI: flags that only apply to the check commands are an error here.
-    const stray = [
-      baseline !== undefined && "--baseline",
-      writeTo !== undefined && "--write-baseline",
-      argv.some((a) => a === "--fail-on" || a.startsWith("--fail-on=")) && "--fail-on",
-      parsed.files.length > 0 && "--files",
-      parsed.changedSince !== undefined && "--changed-since",
-      parsed.fix && "--fix",
-      parsed.dryRun && "--dry-run",
-    ].filter((s): s is string => typeof s === "string");
-    if (stray.length > 0) {
-      errOut(`gdcorrect: ${stray.join(", ")} do${stray.length === 1 ? "es" : ""} not apply to the rules command.`);
-      return 2;
-    }
-    return listRules(root, format, log, errOut);
-  }
-  if (!command || !COMMANDS.has(command) || !root) {
-    errOut(command && !COMMANDS.has(command) ? `gdcorrect: unknown command: ${command}\n${USAGE}` : USAGE);
+  const problem = validateArgs(parsed);
+  if (problem) {
+    errOut(problem);
     return 2;
   }
-  if (!isFormat(format)) {
-    errOut(`Unknown format: ${format}. Use one of: ${FORMATS.join(", ")}.`);
-    return 2;
-  }
-  if (!isFailOn(failOn)) {
-    errOut(`Unknown --fail-on level: ${failOn}. Use one of: ${FAIL_ON.join(", ")}.`);
-    return 2;
-  }
-  if (baseline !== undefined && writeTo !== undefined) {
-    errOut("gdcorrect: use either --baseline or --write-baseline, not both.");
-    return 2;
-  }
-  if (parsed.dryRun && !parsed.fix) {
-    errOut("gdcorrect: --dry-run only applies with --fix.");
-    return 2;
-  }
-  if (parsed.fix && (command !== "lint" || writeTo)) {
-    errOut("gdcorrect: --fix only applies to the lint command (and not with --write-baseline).");
-    return 2;
-  }
-  const narrowed = parsed.files.length > 0 || parsed.changedSince !== undefined;
-  if (narrowed && writeTo) {
-    errOut("gdcorrect: --write-baseline records the whole project; drop --files/--changed-since.");
-    return 2;
-  }
+  if (command === "rules") return listRules(root, format, log, errOut);
+  // validateArgs guarantees all three; this only narrows the types.
+  if (!command || !root || !isFormat(format) || !isFailOn(failOn)) return 2;
   try {
     requireDir(root);
     const cfg = loadConfig(root);
@@ -386,27 +438,9 @@ export async function runCli(
     let res = await runCommand(command, root, cfg, scope);
     const baselineFile = baseline ? readBaseline(baseline) : undefined;
     if (parsed.fix) {
-      // A baseline means "leave these alone": only fix findings it does not cover.
-      const fixable = baselineFile ? applyBaseline(root, res.findings, baselineFile, only).newFindings : res.findings;
-      const plan = planFixes(root, fixable);
-      const applied = plan.reduce((n, p) => n + p.applied, 0);
-      if (parsed.dryRun) {
-        errOut(`gdcorrect: would apply ${applied} fix(es) in ${plan.length} file(s); nothing written.`);
-        log(plan.map((p) => p.diff).join("").replace(/\n$/, ""));
-        return 0;
-      }
-      writeFixes(plan);
-      errOut(`gdcorrect: applied ${applied} fix(es) in ${plan.length} file(s).`);
-      if (applied > 0) {
-        // --fix is lint-only. Lint rules see one file at a time and the fixes only
-        // edit the file they are in, so re-linting the rewritten files is enough.
-        const changed = new Set(plan.map((p) => p.file));
-        const untouched = res.findings.filter((f) => !changed.has(f.file));
-        const partial = await lintProject(root, undefined, { only: changed });
-        const findings = [...untouched, ...partial.findings].sort(compareFindings);
-        const lint = { ...(res.payload as ProjectLintResult), findings, ...severityCounts(findings) };
-        res = commandResult(root, findings, { kind: "lint", payload: lint });
-      }
+      const fixed = await fixStep(root, res, baselineFile, only, parsed.dryRun, log, errOut);
+      if (fixed === "dry-run") return 0;
+      res = fixed;
     }
     if (writeTo) {
       const b = createBaseline(root, res.findings);

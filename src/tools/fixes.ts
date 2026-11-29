@@ -7,8 +7,7 @@ import { loadConfig } from "../lint/config.js";
 import { lintProject } from "../lint/project.js";
 import { requireDir } from "../project/walk.js";
 import { NARROW_ARGS, narrowArgs } from "./narrowing.js";
-import { guard } from "./result.js";
-import { BASELINE_ARG } from "./scenes.js";
+import { BASELINE_ARG, guard } from "./result.js";
 
 /** Register apply_fixes: preview (default) or apply machine-applicable lint fixes. */
 export function registerFixTools(server: McpServer): void {

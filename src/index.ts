@@ -8,7 +8,7 @@ import { getServerInfo, readVersion, SERVER_NAME } from "./server-info.js";
 import { registerApiTools } from "./tools/api.js";
 import { registerFixTools } from "./tools/fixes.js";
 import { registerLintTools } from "./tools/lint.js";
-import { ok } from "./tools/result.js";
+import { ok, READ_ONLY } from "./tools/result.js";
 import { registerSceneTools } from "./tools/scenes.js";
 
 /** Build the MCP server with all tools registered. Exported for offline tests. */
@@ -22,7 +22,7 @@ export function createServer(): McpServer {
         `Report this server's version, the pinned Godot versions it targets ` +
         `(${PINNED_GODOT_VERSIONS.join(", ")}), and which correctness pillars (GDScript lint, ` +
         "API symbols, scene/resource analysis) are currently available. Takes no arguments.",
-      annotations: { readOnlyHint: true, openWorldHint: false },
+      annotations: READ_ONLY,
     },
     async () => ok(getServerInfo()),
   );

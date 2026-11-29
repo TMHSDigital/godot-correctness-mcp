@@ -9,7 +9,7 @@ import {
   lookupSymbol,
   SYMBOL_KINDS,
 } from "../symbols/lookup.js";
-import { fail, guard, ok } from "./result.js";
+import { fail, guard, ok, READ_ONLY } from "./result.js";
 
 export const VERSION = z.enum(PINNED_GODOT_VERSIONS);
 const KIND = z.enum(SYMBOL_KINDS);
@@ -18,7 +18,6 @@ const KIND = z.enum(SYMBOL_KINDS);
 export const DIFF_DEFAULT_FROM = PINNED_GODOT_VERSIONS[PINNED_GODOT_VERSIONS.length - 2]!;
 export const DIFF_DEFAULT_TO = PINNED_GODOT_VERSIONS[PINNED_GODOT_VERSIONS.length - 1]!;
 
-const READ_ONLY = { readOnlyHint: true, openWorldHint: false } as const;
 
 /** Register the API symbol lookup / summary / diff tools. */
 export function registerApiTools(server: McpServer): void {

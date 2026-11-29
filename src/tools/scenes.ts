@@ -7,17 +7,7 @@ import { requireDir } from "../project/walk.js";
 import { findingsPayload, payloadWithBaseline, registriesPayload } from "../baseline-payload.js";
 import { NARROW_ARGS, narrowArgs } from "./narrowing.js";
 import { PAGING_ARGS, pagePayload } from "./paging.js";
-import { guard } from "./result.js";
-
-export const BASELINE_ARG = z
-  .string()
-  .min(1)
-  .optional()
-  .describe(
-    "Optional gdcorrect baseline file (from 'gdcorrect <cmd> --write-baseline'); relative paths resolve " +
-      "against the project root. When set, only findings not in the baseline are returned, plus " +
-      "'baselined' and 'staleBaselineEntries' counts.",
-  );
+import { BASELINE_ARG, guard, READ_ONLY } from "./result.js";
 
 const ROOT_ARG = {
   path: z.string().min(1).describe("Path to the Godot project root"),
@@ -25,8 +15,6 @@ const ROOT_ARG = {
   ...NARROW_ARGS,
   ...PAGING_ARGS,
 };
-
-const READ_ONLY = { readOnlyHint: true, openWorldHint: false } as const;
 
 /** Register the scene / resource / registry static-analysis tools. */
 export function registerSceneTools(server: McpServer): void {

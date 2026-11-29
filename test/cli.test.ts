@@ -1,8 +1,9 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
-import { runCli } from "../src/cli.js";
+import { parseArgs, runCli, validateArgs } from "../src/cli.js";
 
 const tmp = mkdtempSync(join(tmpdir(), "gdc-cli-"));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
@@ -411,5 +412,32 @@ describe("rules command and output order (#109)", () => {
     const b = join(root, "b.json");
     await cli("lint", root, "--write-baseline", b);
     expect(JSON.parse(readFileSync(b, "utf-8")).entries.map((e: { file: string }) => e.file)).toEqual(["B.gd", "a.gd"]);
+  });
+});
+
+describe("flag combinations (#119)", () => {
+  const root = fileURLToPath(new URL("./fixtures/clean-project", import.meta.url));
+  it.each([
+    [["rules", "--fail-on", "warning"], "gdcorrect: --fail-on does not apply to the rules command."],
+    [["rules", "--fix", "--dry-run"], "gdcorrect: --fix, --dry-run do not apply to the rules command."],
+    [["nope", root], "gdcorrect: unknown command: nope"],
+    [["lint", root, "--format", "xml"], "Unknown format: xml. Use one of: json, pretty, sarif, github."],
+    [["lint", root, "--fail-on", "fatal"], "Unknown --fail-on level: fatal. Use one of: error, warning, info, none."],
+    [["lint", root, "--baseline", "a.json", "--write-baseline", "b.json"], "gdcorrect: use either --baseline or --write-baseline, not both."],
+    [["lint", root, "--dry-run"], "gdcorrect: --dry-run only applies with --fix."],
+    [["report", root, "--fix"], "gdcorrect: --fix only applies to the lint command (and not with --write-baseline)."],
+    [["lint", root, "--fix", "--write-baseline", "b.json"], "gdcorrect: --fix only applies to the lint command (and not with --write-baseline)."],
+    [["lint", root, "--files", "a.gd", "--write-baseline", "b.json"], "gdcorrect: --write-baseline records the whole project; drop --files/--changed-since."],
+  ])("%j is rejected", async (argv, message) => {
+    expect(validateArgs(parseArgs(argv))?.split("\n")[0]).toBe(message);
+    const r = await cli(...argv);
+    expect(r.code).toBe(2);
+    expect(r.err.split("\n")[0]).toBe(message);
+  });
+
+  it("accepts valid combinations", () => {
+    for (const argv of [["lint", root], ["rules"], ["rules", root, "--format", "pretty"], ["lint", root, "--fix", "--dry-run", "--baseline", "b.json"]]) {
+      expect(validateArgs(parseArgs(argv))).toBeNull();
+    }
   });
 });

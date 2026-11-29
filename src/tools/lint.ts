@@ -10,10 +10,7 @@ import { payloadWithBaseline } from "../baseline-payload.js";
 import { effectiveRules } from "../lint/catalog.js";
 import { NARROW_ARGS, narrowArgs } from "./narrowing.js";
 import { PAGING_ARGS, pagePayload } from "./paging.js";
-import { guard } from "./result.js";
-import { BASELINE_ARG } from "./scenes.js";
-
-const READ_ONLY = { readOnlyHint: true, openWorldHint: false } as const;
+import { BASELINE_ARG, guard, READ_ONLY } from "./result.js";
 
 /** Register the GDScript lint tools (lint_file, lint_project). */
 export function registerLintTools(server: McpServer): void {
@@ -33,7 +30,7 @@ export function registerLintTools(server: McpServer): void {
           .describe("Path to the .gd file (used for the reported location and config lookup)"),
         source: z.string().optional().describe("Inline GDScript source; if omitted, the file at 'path' is read"),
       },
-      annotations: { readOnlyHint: true, openWorldHint: false },
+      annotations: READ_ONLY,
     },
     async ({ path, source }) =>
       guard(async () => {
