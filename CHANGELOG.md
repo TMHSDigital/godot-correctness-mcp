@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - `gdcorrect lint --fix --dry-run` prints the fixes as a unified diff and writes nothing. The new `apply_fixes` MCP tool returns the same diffs per file (a dry run by default) and writes only with `dryRun: false`; it accepts `files`/`changedSince`, `rules` and `baseline`. It is the only tool that can change files (#122)
 - A JSON Schema for `godot-correctness.config.json` ships in the package at `schema/config.schema.json`. It lists every rule id, the severities, and the `removed-api-usage` options, so editors autocomplete and validate the config; the example config points at it (#124)
 - Godot 4.6 (4.6.3) and 4.7 (4.7.2) symbol databases. The API tools, `api_diff` (now 4.6 -> 4.7 by default) and `removed-api-usage` cover 4.4 through 4.7. `lint` output adds `apiVersion` (the data version checked against) and `apiVersionNote` when it differs from the version `project.godot` declares; `--format pretty` prints the note. A project on another major version (5.x) skips `removed-api-usage` instead of being checked against 4.x data. The package grows by about 600 KB (#120)
+- A reusable GitHub Action: `uses: TMHSDigital/godot-correctness-mcp@v0`. It runs the gdcorrect version matching the action tag, prints inline pull-request annotations by default, and takes `command`, `path`, `fail-on`, `format`, `baseline`, `files`, `changed-since`, and `sarif` (writes and uploads a SARIF report to code scanning). CI runs the action against the package built from each commit (#125)
 
 ### Changed
 

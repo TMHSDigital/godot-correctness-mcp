@@ -94,6 +94,31 @@ Options also accept `--flag=value`. Unknown options, missing values, and extra
 arguments are rejected. Exit codes: **0** no findings at or above `--fail-on`,
 **1** otherwise, **2** on a usage, config, or tool error.
 
+The quickest CI setup is the bundled GitHub Action (from 0.4.0). It runs the gdcorrect version that
+matches the action tag (`@v0` follows the newest 0.x release, `@v0.4.0` pins one) and prints
+findings as inline pull-request annotations:
+
+```yaml
+# .github/workflows/godot-correctness.yml
+jobs:
+  correctness:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: TMHSDigital/godot-correctness-mcp@v0
+        with:
+          command: report            # or lint, validate-scenes, validate-project, validate-registries
+          # fail-on: warning         # default: error
+          # baseline: gdcorrect-baseline.json
+          # sarif: true              # also upload to code scanning (needs security-events: write)
+```
+
+Inputs: `command`, `path`, `fail-on`, `format` (default `github`), `baseline`, `files`,
+`changed-since`, `sarif`, `sarif-file`, `node-version`, and `package` (an npm spec to run
+instead of the matching version). Output: `exit-code`.
+
+Or call the CLI directly:
+
 ```yaml
 # .github/workflows/godot-correctness.yml
 jobs:

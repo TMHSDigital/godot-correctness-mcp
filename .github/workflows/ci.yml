@@ -34,3 +34,41 @@ jobs:
       - run: npm test
       - name: Smoke-test the packed npm artifact (bins, data/, skills/)
         run: npm run smoke:pack
+
+  action:
+    # Runs the repo's own action.yml against the package built from this commit,
+    # so the action is tested before a release publishes the version it pins.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Pack the package under test
+        id: pack
+        run: echo "tgz=$(npm pack --silent | tail -1)" >> "$GITHUB_OUTPUT"
+      - name: Clean project passes
+        id: clean
+        uses: ./
+        with:
+          path: test/fixtures/clean-project
+          package: ${{ github.workspace }}/${{ steps.pack.outputs.tgz }}
+      - name: Project with errors fails the step
+        id: broken
+        continue-on-error: true
+        uses: ./
+        with:
+          path: test/fixtures/lint-project
+          package: ${{ github.workspace }}/${{ steps.pack.outputs.tgz }}
+      - name: Check exit codes
+        env:
+          CLEAN: ${{ steps.clean.outputs.exit-code }}
+          BROKEN: ${{ steps.broken.outputs.exit-code }}
+          OUTCOME: ${{ steps.broken.outcome }}
+        run: |
+          test "$CLEAN" = 0
+          test "$BROKEN" = 1
+          test "$OUTCOME" = failure

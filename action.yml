@@ -1,0 +1,96 @@
+name: gdcorrect
+description: Offline static checks for Godot 4 projects - GDScript lint, scenes, project.godot, and .tres registries
+author: TMHSDigital
+branding:
+  icon: check-circle
+  color: blue
+
+inputs:
+  command:
+    description: "lint, validate-scenes, validate-project, validate-registries, or report"
+    default: lint
+  path:
+    description: Godot project root (relative to the workspace)
+    default: "."
+  fail-on:
+    description: "Lowest severity that fails the step: error, warning, info, or none"
+    default: error
+  format:
+    description: "Log output: github (inline annotations on pull requests), pretty, json, or sarif"
+    default: github
+  baseline:
+    description: Baseline file (from gdcorrect --write-baseline); only findings not in it are reported
+    default: ""
+  files:
+    description: Comma-separated files to check instead of the whole project
+    default: ""
+  changed-since:
+    description: Check only files changed since this git ref (needs fetch-depth 0 or the ref fetched)
+    default: ""
+  sarif:
+    description: "true: also write a SARIF report and upload it to GitHub code scanning (needs security-events: write)"
+    default: "false"
+  sarif-file:
+    description: Where to write the SARIF report
+    default: gdcorrect.sarif
+  node-version:
+    description: Node.js version to run gdcorrect with (22 or newer)
+    default: "22"
+  package:
+    description: >-
+      npm package spec to run. Default: @tmhs/godot-correctness-mcp at this action's own version,
+      so the action tag pins the checker version.
+    default: ""
+
+outputs:
+  exit-code:
+    description: "gdcorrect's exit code: 0 clean, 1 findings at or above fail-on, 2 usage or config error"
+    value: ${{ steps.run.outputs.exit-code }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: ${{ inputs.node-version }}
+
+    - id: run
+      shell: bash
+      env:
+        INPUT_COMMAND: ${{ inputs.command }}
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_FORMAT: ${{ inputs.format }}
+        INPUT_BASELINE: ${{ inputs.baseline }}
+        INPUT_FILES: ${{ inputs.files }}
+        INPUT_CHANGED_SINCE: ${{ inputs.changed-since }}
+        INPUT_SARIF: ${{ inputs.sarif }}
+        INPUT_SARIF_FILE: ${{ inputs.sarif-file }}
+        INPUT_PACKAGE: ${{ inputs.package }}
+      run: |
+        set +e
+        pkg="$INPUT_PACKAGE"
+        if [ -z "$pkg" ]; then
+          pkg="@tmhs/godot-correctness-mcp@$(node -p "require(process.argv[1]).version" "$GITHUB_ACTION_PATH/package.json")"
+        fi
+        args=("$INPUT_COMMAND" "$INPUT_PATH")
+        [ -n "$INPUT_BASELINE" ] && args+=(--baseline "$INPUT_BASELINE")
+        [ -n "$INPUT_FILES" ] && args+=(--files "$INPUT_FILES")
+        [ -n "$INPUT_CHANGED_SINCE" ] && args+=(--changed-since "$INPUT_CHANGED_SINCE")
+        echo "Running gdcorrect from $pkg"
+        npx -y -p "$pkg" gdcorrect "${args[@]}" --format "$INPUT_FORMAT" --fail-on "$INPUT_FAIL_ON"
+        code=$?
+        if [ "$INPUT_SARIF" = "true" ] && [ "$code" != "2" ]; then
+          npx -y -p "$pkg" gdcorrect "${args[@]}" --format sarif --fail-on none > "$INPUT_SARIF_FILE"
+        fi
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+
+    - if: inputs.sarif == 'true' && steps.run.outputs.exit-code != '2'
+      uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      with:
+        sarif_file: ${{ inputs.sarif-file }}
+
+    - shell: bash
+      env:
+        CODE: ${{ steps.run.outputs.exit-code }}
+      run: exit "$CODE"
