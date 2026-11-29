@@ -1,5 +1,5 @@
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -356,5 +356,87 @@ describe("apply_fixes (#122)", () => {
     expect(r).toMatchObject({ dryRun: false, applied: 1 });
     expect(readFileSync(join(root, "a.gd"), "utf-8")).toBe("extends Node\n\n@onready var l: Label = $L\n");
     expect((await call("apply_fixes", { path: root })).body.applied).toBe(0);
+  });
+});
+
+describe("MCP baseline filtering per category (#112)", () => {
+  const fresh = (name: string): string => {
+    const root = join(tmp, name);
+    cpSync(fixture("scene-project"), root, { recursive: true });
+    return root;
+  };
+  const writeBaseline = async (root: string, cmd: string, file = "b.json"): Promise<string> => {
+    const { runCli } = await import("../src/cli.js");
+    const path = join(root, file);
+    expect(await runCli([cmd, root, "--write-baseline", path], () => {}, () => {})).toBe(0);
+    return path;
+  };
+
+  it("validate_scenes returns only scenes added after the baseline", async () => {
+    const root = fresh("bl-scenes");
+    await writeBaseline(root, "validate-scenes");
+    writeFileSync(join(root, "New.tscn"), '[gd_scene format=3]\n\n[node name="R" type="Node"]\nv = ExtResource("nope")\n');
+    const r = (await call("validate_scenes", { path: root, baseline: "b.json" })).body;
+    expect(r.findings.map((f: { file: string }) => f.file)).toEqual(["New.tscn"]);
+    expect(r.count).toBe(1);
+    expect(r.baselined).toBeGreaterThan(0);
+  });
+
+  it("validate_project_config absorbs an old bad autoload and reports a new one", async () => {
+    const root = fresh("bl-project");
+    // The fixture's Missing autoload is the old finding; New is added after the baseline.
+    await writeBaseline(root, "validate-project");
+    const godot = readFileSync(join(root, "project.godot"), "utf-8");
+    writeFileSync(
+      join(root, "project.godot"),
+      // The fixture may be checked out with CRLF line endings.
+      godot.replace(/(Missing="\*res:\/\/autoload\/nope\.gd"(\r?\n))/, '$1New="*res://gone_new.gd"$2'),
+    );
+    const r = (await call("validate_project_config", { path: root, baseline: "b.json" })).body;
+    expect(r.findings.map((f: { message: string }) => f.message)).toEqual([
+      'Autoload "New" points at a missing file: res://gone_new.gd',
+    ]);
+  });
+
+  it("validate_registries keeps entries and returns only new dangling paths", async () => {
+    const root = fresh("bl-registries");
+    await writeBaseline(root, "validate-registries");
+    writeFileSync(join(root, "registries", "fresh.tres"), '[gd_resource type="Resource" format=3]\n\n[resource]\nicon_path = "res://none.png"\n');
+    const r = (await call("validate_registries", { path: root, baseline: "b.json" })).body;
+    expect(r.findings.map((f: { file: string }) => f.file)).toEqual(["registries/fresh.tres"]);
+    expect(r.entries.map((e: { file: string }) => e.file)).toContain("registries/fresh.tres");
+    expect(r.entries.length).toBe(4);
+  });
+
+  it("project_report filters each category and keeps the counts consistent", async () => {
+    const root = fresh("bl-report");
+    const abs = await writeBaseline(root, "report");
+    const before = (await call("project_report", { path: root })).body;
+    writeFileSync(join(root, "extra.gd"), "var extra = 1\n");
+    for (const baseline of [abs, "b.json"]) {
+      const r = (await call("project_report", { path: root, baseline })).body;
+      expect(r.scenes).toEqual([]);
+      expect(r.project).toEqual([]);
+      expect(r.registries).toEqual([]);
+      expect(r.lint.map((f: { file: string }) => f.file)).toEqual(["extra.gd"]);
+      expect(r.errorCount + r.warningCount + r.infoCount).toBe(r.totalFindings);
+      expect(r.baselined).toBe(before.totalFindings);
+    }
+  });
+
+  it("invalid baseline JSON is an error", async () => {
+    const root = fresh("bl-invalid");
+    writeFileSync(join(root, "bad.json"), "{ not json");
+    expect((await call("validate_scenes", { path: root, baseline: "bad.json" })).isError).toBe(true);
+  });
+
+  it("sees edits between two calls (no stale per-run cache)", async () => {
+    const root = fresh("bl-fresh");
+    const first = (await call("lint_project", { path: root })).body.findings.length;
+    writeFileSync(join(root, "added.gd"), "var a = 1\nvar b = 2\n");
+    const second = (await call("lint_project", { path: root })).body.findings.length;
+    expect(second).toBe(first + 2);
+    writeFileSync(join(root, "added.gd"), "var a: int = 1\n");
+    expect((await call("lint_project", { path: root })).body.findings.length).toBe(first);
   });
 });
