@@ -52,23 +52,29 @@ describe("machine-applicable fixes", () => {
     expect(after).toEqual([]);
   });
 
-  it("stringly-nodepath: rewrites bare get_node with a plain path to $ shorthand only", async () => {
-    const src =
-      "extends Node\n\nfunc _ready() -> void:\n" +
-      '\tvar a: Node = get_node("A/B_2")\n' +
-      '\tvar b: Node = get_node("../Sibling")\n' + // relative-up path: not rewritten
-      '\tvar c: Node = get_node_or_null("C")\n' + // different semantics: not rewritten
-      '\tvar d: Node = self.get_node("D")\n' + // receiver: not rewritten
-      "\ta.show()\n\tb.show()\n\tc.show()\n\td.show()\n";
+  it("stringly-nodepath: reports without a fix ($A/B is the same hard-coded path) (#109)", async () => {
+    const src = 'extends Node\n\nfunc _ready() -> void:\n\tvar a: Node = get_node("A/B_2")\n\ta.show()\n';
     const findings = (await lintSource("x.gd", src, config)).filter((f) => f.ruleId === "stringly-nodepath");
-    expect(findings.map((f) => !!f.fix)).toEqual([true, false, false, false]);
-    expect(findings[0]!.fix).toEqual({
-      description: "Use $A/B_2",
-      edits: [{ startLine: 4, startCol: 16, endLine: 4, endCol: 33, replacement: "$A/B_2" }],
-    });
-    const { fixed } = await roundTrip(src);
-    expect(fixed).toContain("\tvar a: Node = $A/B_2\n");
-    expect(fixed).toContain('get_node("../Sibling")');
+    expect(findings).toHaveLength(1);
+    expect(findings[0]!.fix).toBeUndefined();
+    expect((await roundTrip(src)).fixed).toBe(src);
+  });
+
+  it("gdcorrect lint --fix --baseline leaves baselined findings alone (#109)", async () => {
+    const root = join(tmp, "fix-baseline");
+    mkdirSync(root, { recursive: true });
+    writeFileSync(join(root, "old.gd"), "extends Node\n\nvar l: Label = $L\n");
+    const base = join(root, "baseline.json");
+    expect(await runCli(["lint", root, "--write-baseline", base], () => {}, () => {})).toBe(0);
+    writeFileSync(join(root, "new.gd"), "extends Node\n\nvar m: Label = $M\n");
+    let out = "";
+    let err = "";
+    const code = await runCli(["lint", root, "--fix", "--baseline", base], (s) => (out += s), (s) => (err += s));
+    expect(code).toBe(0);
+    expect(err).toContain("applied 1 fix(es) in 1 file(s)");
+    expect(readFileSync(join(root, "old.gd"), "utf-8")).toBe("extends Node\n\nvar l: Label = $L\n");
+    expect(readFileSync(join(root, "new.gd"), "utf-8")).toBe("extends Node\n\n@onready var m: Label = $M\n");
+    expect(JSON.parse(out).findings).toEqual([]);
   });
 
   it("positions are correct with CRLF line endings", async () => {

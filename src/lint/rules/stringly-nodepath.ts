@@ -1,8 +1,5 @@
-import { calleeName, text, walk } from "../../gdscript/ast.js";
+import { calleeName, walk } from "../../gdscript/ast.js";
 import type { RawFinding, Rule } from "../types.js";
-
-/** Plain relative child paths that `$` shorthand expresses unquoted: A, A/B_2. */
-const SIMPLE_PATH = /^[A-Za-z_][A-Za-z0-9_]*(?:\/[A-Za-z_][A-Za-z0-9_]*)*$/;
 
 const PATH_FNS = new Set([
   "get_node",
@@ -13,7 +10,11 @@ const PATH_FNS = new Set([
   "NodePath",
 ]);
 
-/** Flags string-literal node paths (rename-fragile). */
+/**
+ * Flags string-literal node paths (rename-fragile). No auto-fix: rewriting
+ * `get_node("A/B")` to `$A/B` keeps the same hard-coded path, so it would not
+ * address what the rule reports.
+ */
 export const stringlyNodepath: Rule = {
   id: "stringly-nodepath",
   description: "String-literal node path passed to a node lookup or NodePath().",
@@ -26,21 +27,11 @@ export const stringlyNodepath: Rule = {
       if (!callee || !PATH_FNS.has(callee)) continue;
       const first = n.childForFieldName("arguments")?.namedChild(0);
       if (first && first.type === "string") {
-        const finding: RawFinding = {
+        out.push({
           node: first,
           message: "String node path is rename-fragile; a renamed node breaks it silently at runtime.",
-          suggestion: "Prefer the $NodePath shorthand or an @export var of type NodePath.",
-        };
-        // A bare get_node("A/B") with a plain path is exactly $A/B.
-        const args = n.childForFieldName("arguments");
-        const path = text(first, ctx.source).slice(1, -1);
-        if (n.type === "call" && callee === "get_node" && args?.namedChildCount === 1 && SIMPLE_PATH.test(path)) {
-          finding.fix = {
-            description: `Use $${path}`,
-            edits: [{ start: n.startIndex, end: n.endIndex, replacement: `$${path}` }],
-          };
-        }
-        out.push(finding);
+          suggestion: "Prefer an @export var of type Node or NodePath (the editor updates it when nodes are renamed or moved), or a %UniqueName node (survives moves).",
+        });
       }
     }
     return out;

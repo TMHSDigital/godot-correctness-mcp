@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed
+
+- `stringly-nodepath` no longer offers an auto-fix: rewriting `get_node("A/B")` to `$A/B` keeps the same hard-coded path. Its suggestion now points to an exported `Node`/`NodePath` or a `%UniqueName` node (#109)
+- `gdcorrect lint --fix --baseline` leaves findings that are in the baseline alone and only fixes new ones (#109)
+
 ### Fixed
 
 - `project-input-action-undefined` no longer flags input-action calls that only appear inside a multi-line `"""` or `'''` string, such as a help text (#145)

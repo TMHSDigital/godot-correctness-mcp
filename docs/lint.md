@@ -154,8 +154,9 @@ with 1-based `startLine`/`startCol`/`endLine`/`endCol`, end exclusive, and a
 `replacement`); SARIF output includes them as `fixes`, and `gdcorrect lint --fix`
 applies them in place. Today: `missing-onready` (adds `@onready`; exported
 members are flagged without a fix, since combining `@onready` with `@export`
-changes when the inspector value applies) and
-`stringly-nodepath` (a bare `get_node("A/B")` with a plain path becomes `$A/B`).
+changes when the inspector value applies). `stringly-nodepath` has no fix:
+`$A/B` is the same hard-coded path as `get_node("A/B")`. With `--baseline`,
+`--fix` leaves baselined findings alone.
 
 JSON output for `lint` is a findings array (`file`, `line`, `col`, `ruleId`,
 `severity`, `message`, `suggestion`) plus `fileCount` and severity counts. With

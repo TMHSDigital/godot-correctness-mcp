@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { createBaseline, readBaseline, writeBaseline } from "./baseline.js";
+import { applyBaseline, createBaseline, readBaseline, writeBaseline } from "./baseline.js";
 import { applyBaselineToPayload, findingsPayload, registriesPayload, type CommandPayload } from "./baseline-payload.js";
 import { isMainModule } from "./entry.js";
 import { applyFixes } from "./lint/fixes.js";
@@ -212,6 +212,7 @@ Options:
       --changed-since <git-ref>     lint only: check files changed since the ref,
                                     plus uncommitted and untracked files
       --fix                         lint only: apply machine-applicable fixes in place
+                                    (findings in --baseline are left alone)
   -h, --help                        Show this help
   -v, --version                     Print the version
 
@@ -395,8 +396,11 @@ export async function runCli(
       if (parsed.changedSince !== undefined) only.push(...changedSince(root, parsed.changedSince));
     }
     let res = await runCommand(command, root, only);
+    const baselineFile = baseline ? readBaseline(baseline) : undefined;
     if (parsed.fix) {
-      const fixed = writeFixes(root, res.findings);
+      // A baseline means "leave these alone": only fix findings it does not cover.
+      const fixable = baselineFile ? applyBaseline(root, res.findings, baselineFile, only).newFindings : res.findings;
+      const fixed = writeFixes(root, fixable);
       errOut(`gdcorrect: applied ${fixed.applied} fix(es) in ${fixed.files} file(s).`);
       if (fixed.applied > 0) {
         // --fix is lint-only. Lint rules see one file at a time and the fixes only
@@ -415,9 +419,9 @@ export async function runCli(
       errOut(`gdcorrect: wrote ${res.findings.length} finding(s) to baseline ${writeTo}.`);
       return 0;
     }
-    if (baseline) {
+    if (baselineFile) {
       // Same shape as without a baseline, and as the MCP tools return.
-      const r = applyBaselineToPayload(root, res.cmd, res.findings, readBaseline(baseline), only);
+      const r = applyBaselineToPayload(root, res.cmd, res.findings, baselineFile, only);
       res = { ...res, findings: r.findings, payload: r.payload };
       errOut(
         `gdcorrect: ${r.baselined} finding(s) matched the baseline` +

@@ -242,7 +242,7 @@ gdcorrect lint . --files player.gd,enemy.gd</code></pre></div>
             <tr><td class="id">untyped-declaration</td><td class="sev warning">warning</td><td><code>var x = ...</code> with neither a type hint nor <code>:=</code>.</td></tr>
             <tr><td class="id">await-misuse</td><td class="sev warning">warning</td><td><code>await</code> applied to a literal value.</td></tr>
             <tr><td class="id">removed-api-usage</td><td class="sev warning">warning</td><td>Engine API removed in the Godot version your <code>project.godot</code> declares, calls whose argument count became invalid, and overrides of virtuals that were removed or changed arity.</td></tr>
-            <tr><td class="id">stringly-nodepath</td><td class="sev info">info</td><td>A string-literal node path passed to <code>get_node()</code>, <code>NodePath()</code> and similar, which breaks on rename. A plain <code>get_node("A/B")</code> is fixable to <code>$A/B</code>.</td></tr>
+            <tr><td class="id">stringly-nodepath</td><td class="sev info">info</td><td>A string-literal node path passed to <code>get_node()</code>, <code>NodePath()</code> and similar, which breaks on rename.</td></tr>
             <tr><td class="id">connect-without-disconnect</td><td class="sev info">info</td><td><code>connect()</code> in <code>_ready()</code> with no <code>disconnect()</code> anywhere and no <code>CONNECT_ONE_SHOT</code>.</td></tr>
             <tr><td class="id">float-grid-equality</td><td class="sev info">info</td><td><code>==</code> / <code>!=</code> against a float literal or a <code>Vector2/3/4(...)</code>.</td></tr>
           </tbody>
