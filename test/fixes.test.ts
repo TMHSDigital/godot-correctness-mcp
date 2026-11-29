@@ -6,7 +6,7 @@ import { runCli } from "../src/cli.js";
 import { resolveConfig } from "../src/lint/config.js";
 import * as engine from "../src/lint/engine.js";
 import { lintSource } from "../src/lint/engine.js";
-import { applyFixes } from "../src/lint/fixes.js";
+import { applyFixes, unifiedDiff } from "../src/lint/fixes.js";
 import { toSarif } from "../src/sarif.js";
 
 const config = resolveConfig();
@@ -154,5 +154,56 @@ describe("machine-applicable fixes", () => {
     const parsedOut = JSON.parse(out);
     const parsedFresh = JSON.parse(freshOut);
     expect(parsedOut).toEqual(parsedFresh);
+  });
+});
+
+describe("unifiedDiff (#122)", () => {
+  const edit = (src: string, find: string, replacement: string, insert = false) => {
+    const start = src.indexOf(find);
+    return { start, end: insert ? start : start + find.length, replacement };
+  };
+
+  it("shows an inserted prefix with three lines of context", () => {
+    const src = "a\nb\nc\nd\nvar l = $L\ne\nf\ng\nh\n";
+    expect(unifiedDiff("x.gd", src, [edit(src, "var l", "@onready ", true)])).toBe(
+      "--- a/x.gd\n+++ b/x.gd\n@@ -2,7 +2,7 @@\n b\n c\n d\n-var l = $L\n+@onready var l = $L\n e\n f\n g\n",
+    );
+  });
+
+  it("splits distant changes into hunks and merges near ones, tracking added lines", () => {
+    const lines = Array.from({ length: 20 }, (_, i) => `l${i + 1}`);
+    const src = lines.join("\n") + "\n";
+    const d = unifiedDiff("x.gd", src, [
+      edit(src, "l2\n", "l2\nnew\n"), // adds a line
+      edit(src, "l4\n", "L4\n"), // near: same hunk
+      edit(src, "l18\n", "L18\n"), // far: new hunk, shifted by one line
+    ]);
+    expect(d.split("\n").filter((l) => l.startsWith("@@"))).toEqual(["@@ -1,7 +1,8 @@", "@@ -15,6 +16,6 @@"]);
+    expect(d).toContain("-l2\n+l2\n+new\n");
+  });
+
+  it("strips CR from CRLF lines and is empty without edits", () => {
+    const src = "a\r\nvar l = $L\r\n";
+    expect(unifiedDiff("x.gd", src, [edit(src, "var", "@onready ", true)])).toBe(
+      "--- a/x.gd\n+++ b/x.gd\n@@ -1,2 +1,2 @@\n a\n-var l = $L\n+@onready var l = $L\n",
+    );
+    expect(unifiedDiff("x.gd", src, [])).toBe("");
+  });
+});
+
+describe("gdcorrect lint --fix --dry-run (#122)", () => {
+  it("prints a diff and writes nothing", async () => {
+    const root = join(tmp, "fix-dry-run");
+    mkdirSync(root, { recursive: true });
+    const before = "extends Node\n\nvar l: Label = $L\n";
+    writeFileSync(join(root, "a.gd"), before);
+    let out = "";
+    let err = "";
+    const code = await runCli(["lint", root, "--fix", "--dry-run"], (s) => (out += s), (s) => (err += s));
+    expect(code).toBe(0);
+    expect(err).toContain("would apply 1 fix(es) in 1 file(s); nothing written.");
+    expect(out).toBe("--- a/a.gd\n+++ b/a.gd\n@@ -1,3 +1,3 @@\n extends Node\n \n-var l: Label = $L\n+@onready var l: Label = $L");
+    expect(readFileSync(join(root, "a.gd"), "utf-8")).toBe(before);
+    expect(await runCli(["lint", root, "--dry-run"], () => {}, () => {})).toBe(2);
   });
 });

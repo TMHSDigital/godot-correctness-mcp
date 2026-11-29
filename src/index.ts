@@ -6,6 +6,7 @@ import { isMainModule } from "./entry.js";
 import { registerSkillResources } from "./resources/skills.js";
 import { getServerInfo, readVersion, SERVER_NAME } from "./server-info.js";
 import { registerApiTools } from "./tools/api.js";
+import { registerFixTools } from "./tools/fixes.js";
 import { registerLintTools } from "./tools/lint.js";
 import { ok } from "./tools/result.js";
 import { registerSceneTools } from "./tools/scenes.js";
@@ -29,6 +30,7 @@ export function createServer(): McpServer {
   registerApiTools(server);
   registerLintTools(server);
   registerSceneTools(server);
+  registerFixTools(server);
   registerSkillResources(server);
 
   return server;

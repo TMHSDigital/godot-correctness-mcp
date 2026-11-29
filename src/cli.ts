@@ -1,10 +1,8 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { applyBaseline, createBaseline, readBaseline, writeBaseline } from "./baseline.js";
 import { applyBaselineToPayload, findingsPayload, registriesPayload, type CommandPayload } from "./baseline-payload.js";
 import { isMainModule } from "./entry.js";
-import { applyFixes } from "./lint/fixes.js";
+import { planFixes, writeFixes } from "./lint/apply.js";
 import { effectiveRules } from "./lint/catalog.js";
 import { loadConfig, type ResolvedConfig } from "./lint/config.js";
 import { compareFindings, lintProject, severityCounts, type ProjectLintResult } from "./lint/project.js";
@@ -134,6 +132,8 @@ interface CliArgs {
   files: string[];
   changedSince?: string;
   fix: boolean;
+  /** --dry-run (with --fix): print the fixes as a diff, write nothing. */
+  dryRun: boolean;
   help: boolean;
   version: boolean;
 }
@@ -153,7 +153,7 @@ const VALUE_FLAGS: Record<string, "format" | "baseline" | "writeBaseline" | "fai
 
 /** Parse argv strictly: unknown options, missing values and extra arguments are usage errors. */
 export function parseArgs(argv: string[]): CliArgs {
-  const args: CliArgs = { format: "json", failOn: "error", files: [], fix: false, help: false, version: false };
+  const args: CliArgs = { format: "json", failOn: "error", files: [], fix: false, dryRun: false, help: false, version: false };
   const positional: string[] = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]!;
@@ -163,6 +163,10 @@ export function parseArgs(argv: string[]): CliArgs {
     }
     if (a === "--fix") {
       args.fix = true;
+      continue;
+    }
+    if (a === "--dry-run") {
+      args.dryRun = true;
       continue;
     }
     if (a === "--version" || a === "-v") {
@@ -254,29 +258,6 @@ function render(res: CommandResult, format: Format): string {
   }
 }
 
-/** Apply every fixable finding in place, file by file. */
-function writeFixes(root: string, findings: Finding[]): { applied: number; files: number; changed: string[] } {
-  const byFile = new Map<string, Finding[]>();
-  for (const f of findings) {
-    if (!f.fix) continue;
-    const list = byFile.get(f.file);
-    if (list) list.push(f);
-    else byFile.set(f.file, [f]);
-  }
-  let applied = 0;
-  let files = 0;
-  const changed: string[] = [];
-  for (const [rel, fs] of byFile) {
-    const full = join(root, rel);
-    const r = applyFixes(readFileSync(full, "utf-8"), fs);
-    if (r.applied === 0) continue;
-    writeFileSync(full, r.source);
-    applied += r.applied;
-    files++;
-    changed.push(rel);
-  }
-  return { applied, files, changed };
-}
 
 /** `gdcorrect rules [projectPath]`: the rule catalogue, optionally with a project's effective config. */
 function listRules(
@@ -347,6 +328,7 @@ export async function runCli(
       parsed.files.length > 0 && "--files",
       parsed.changedSince !== undefined && "--changed-since",
       parsed.fix && "--fix",
+      parsed.dryRun && "--dry-run",
     ].filter((s): s is string => typeof s === "string");
     if (stray.length > 0) {
       errOut(`gdcorrect: ${stray.join(", ")} do${stray.length === 1 ? "es" : ""} not apply to the rules command.`);
@@ -368,6 +350,10 @@ export async function runCli(
   }
   if (baseline !== undefined && writeTo !== undefined) {
     errOut("gdcorrect: use either --baseline or --write-baseline, not both.");
+    return 2;
+  }
+  if (parsed.dryRun && !parsed.fix) {
+    errOut("gdcorrect: --dry-run only applies with --fix.");
     return 2;
   }
   if (parsed.fix && (command !== "lint" || writeTo)) {
@@ -400,12 +386,19 @@ export async function runCli(
     if (parsed.fix) {
       // A baseline means "leave these alone": only fix findings it does not cover.
       const fixable = baselineFile ? applyBaseline(root, res.findings, baselineFile, only).newFindings : res.findings;
-      const fixed = writeFixes(root, fixable);
-      errOut(`gdcorrect: applied ${fixed.applied} fix(es) in ${fixed.files} file(s).`);
-      if (fixed.applied > 0) {
+      const plan = planFixes(root, fixable);
+      const applied = plan.reduce((n, p) => n + p.applied, 0);
+      if (parsed.dryRun) {
+        errOut(`gdcorrect: would apply ${applied} fix(es) in ${plan.length} file(s); nothing written.`);
+        log(plan.map((p) => p.diff).join("").replace(/\n$/, ""));
+        return 0;
+      }
+      writeFixes(plan);
+      errOut(`gdcorrect: applied ${applied} fix(es) in ${plan.length} file(s).`);
+      if (applied > 0) {
         // --fix is lint-only. Lint rules see one file at a time and the fixes only
         // edit the file they are in, so re-linting the rewritten files is enough.
-        const changed = new Set(fixed.changed);
+        const changed = new Set(plan.map((p) => p.file));
         const untouched = res.findings.filter((f) => !changed.has(f.file));
         const partial = await lintProject(root, undefined, { only: changed });
         const findings = [...untouched, ...partial.findings].sort(compareFindings);

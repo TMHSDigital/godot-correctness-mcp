@@ -61,12 +61,14 @@ npx -y -p @tmhs/godot-correctness-mcp@^0.3 gdcorrect lint . --format json
 
 **Tools:** `server_info`; `api_symbol_lookup`, `api_class_summary`, `api_diff`;
 `lint_file`, `lint_project`, `list_rules`; `validate_scenes`, `validate_project_config`,
-`validate_registries`, `project_report`. The lint, validate, and report tools take an
+`validate_registries`, `project_report`; `apply_fixes`. The lint, validate, and report tools take an
 optional `baseline` file (the one `gdcorrect --write-baseline` writes) to return only new
 findings; `list_rules` (and `gdcorrect rules`) lists every rule id with its default and
 per-project severity. Project-wide tools return at most 500 findings per call by default
 (counts always cover everything): page with `maxFindings` and `offset` (a `page` object
-appears when findings are cut), or pass `summary: true` for counts per rule, severity, and file.
+appears when findings are cut), or pass `summary: true` for counts per rule, severity, and file. `apply_fixes` returns the
+machine-applicable fixes as unified diffs (a dry run by default) and writes them only when
+called with `dryRun: false`; every other tool is read-only.
 
 **Resources:** curated GDScript skill snippets under `skill://` (data-driven
 resources, signal hygiene, typed GDScript, preload vs load).
@@ -82,7 +84,7 @@ resources, signal hygiene, typed GDScript, preload vs load).
 | `-f`, `--format json\|pretty\|sarif\|github` | Output format (default `json`). `sarif` emits SARIF 2.1.0 for GitHub code scanning; `github` prints workflow-command annotations that show inline on pull requests with no upload step. |
 | `--fail-on error\|warning\|info\|none` | Lowest severity that fails the run (default `error`). |
 | `--baseline <file>` / `--write-baseline <file>` | Report only new findings / record the current ones (see below). |
-| `--fix` | `lint` only: apply machine-applicable fixes in place (`missing-onready` adds `@onready`), then report what remains. With `--baseline`, findings in the baseline are not fixed. |
+| `--fix` | `lint` only: apply machine-applicable fixes in place (`missing-onready` adds `@onready`), then report what remains. With `--baseline`, findings in the baseline are not fixed. Add `--dry-run` to print the fixes as a unified diff and write nothing. |
 | `--files a.gd,b.tscn` / `--changed-since <git-ref>` | Check just these files, or files changed since a ref (plus uncommitted and untracked ones). Handy for pre-commit hooks and PR CI. `lint` checks the given scripts; scene checks cover the given scenes plus every scene that attaches a given script (and node paths in those scripts); `project.godot` checks run only when `project.godot` is given (input actions are checked in the given scripts); registry checks cover the given `.tres` files; `report` combines all of these. `--files` paths resolve against the current directory or the project root; paths the command does not check are reported on stderr, and a run where none match is a usage error (exit 2). The MCP project tools take the same `files` and `changedSince` arguments. |
 | `-h`, `--help` / `-v`, `--version` | Help / package version. |
 

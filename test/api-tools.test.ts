@@ -22,12 +22,13 @@ function parse(result: unknown): any {
 }
 
 describe("API tools (offline, in-memory, real artifacts)", () => {
-  it("registers the API, lint, and scene tools", async () => {
+  it("registers the API, lint, scene, and fix tools", async () => {
     const names = (await client.listTools()).tools.map((t) => t.name).sort();
     expect(names).toEqual([
       "api_class_summary",
       "api_diff",
       "api_symbol_lookup",
+      "apply_fixes",
       "lint_file",
       "lint_project",
       "list_rules",

@@ -156,7 +156,10 @@ applies them in place. Today: `missing-onready` (adds `@onready`; exported
 members are flagged without a fix, since combining `@onready` with `@export`
 changes when the inspector value applies). `stringly-nodepath` has no fix:
 `$A/B` is the same hard-coded path as `get_node("A/B")`. With `--baseline`,
-`--fix` leaves baselined findings alone.
+`--fix` leaves baselined findings alone. `gdcorrect lint --fix --dry-run` prints
+the fixes as a unified diff and writes nothing. The `apply_fixes` MCP tool does the
+same (dry run by default, returning a diff per file) and writes only with
+`dryRun: false`; it takes `files`/`changedSince`, `rules`, and `baseline`.
 
 JSON output for `lint` is a findings array (`file`, `line`, `col`, `ruleId`,
 `severity`, `message`, `suggestion`) plus `fileCount` and severity counts. With

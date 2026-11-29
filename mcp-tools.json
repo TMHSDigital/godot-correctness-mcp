@@ -407,5 +407,53 @@
       ],
       "$schema": "http://json-schema.org/draft-07/schema#"
     }
+  },
+  {
+    "name": "apply_fixes",
+    "description": "Preview or apply the machine-applicable lint fixes in a project (today: missing-onready adds @onready). By default this is a dry run: it returns a unified diff per file and writes nothing. Pass dryRun: false to write the fixes. The only tool that can change files. Narrow with files/changedSince or rules; with 'baseline', baselined findings are left alone.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Path to the Godot project root"
+        },
+        "dryRun": {
+          "description": "Default true: return diffs only. false writes the fixes to disk.",
+          "type": "boolean"
+        },
+        "rules": {
+          "description": "Only apply fixes from these rule ids (default: every rule that has a fix).",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "baseline": {
+          "description": "Optional gdcorrect baseline file (from 'gdcorrect <cmd> --write-baseline'); relative paths resolve against the project root. When set, only findings not in the baseline are returned, plus 'baselined' and 'staleBaselineEntries' counts.",
+          "type": "string",
+          "minLength": 1
+        },
+        "files": {
+          "description": "Check only these files (absolute, or relative to the project root). Scene checks also cover scenes that attach a given script; project.godot checks run only when project.godot is listed.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "changedSince": {
+          "description": "Check only files changed since this git ref, plus uncommitted and untracked files.",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
   }
 ]

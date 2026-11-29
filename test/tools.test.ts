@@ -332,3 +332,29 @@ describe("narrowing the project tools with files (#121)", () => {
     expect(r.body.error).toContain("none of the 'files' paths match a file this command checks");
   });
 });
+
+describe("apply_fixes (#122)", () => {
+  const root = join(tmp, "apply-fixes");
+  const before = "extends Node\n\nvar l: Label = $L\n";
+  beforeAll(() => {
+    mkdirSync(root, { recursive: true });
+    writeFileSync(join(root, "project.godot"), "[application]\n");
+    writeFileSync(join(root, "a.gd"), before);
+  });
+
+  it("is a dry run by default: returns diffs and writes nothing", async () => {
+    const r = (await call("apply_fixes", { path: root })).body;
+    expect(r).toMatchObject({ dryRun: true, applied: 1, fileCount: 1 });
+    expect(r.files[0].diff).toContain("+@onready var l: Label = $L");
+    expect(readFileSync(join(root, "a.gd"), "utf-8")).toBe(before);
+  });
+
+  it("filters by rule and writes with dryRun: false", async () => {
+    const none = (await call("apply_fixes", { path: root, rules: ["untyped-declaration"] })).body;
+    expect(none).toMatchObject({ applied: 0, files: [] });
+    const r = (await call("apply_fixes", { path: root, dryRun: false })).body;
+    expect(r).toMatchObject({ dryRun: false, applied: 1 });
+    expect(readFileSync(join(root, "a.gd"), "utf-8")).toBe("extends Node\n\n@onready var l: Label = $L\n");
+    expect((await call("apply_fixes", { path: root })).body.applied).toBe(0);
+  });
+});
