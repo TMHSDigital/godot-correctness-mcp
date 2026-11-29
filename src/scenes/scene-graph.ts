@@ -1,6 +1,7 @@
-import { readFileSync, statSync } from "node:fs";
+import type { ResolvedConfig } from "../lint/config.js";
 import { resourceRefPattern, sectionsOfKind, type GodotFile, type GodotSection } from "../godot/text-format.js";
 import type { Finding } from "../lint/types.js";
+import { runMemo, tryReadSource } from "../project/files.js";
 import { availableVersions, loadSymbolDb } from "../symbols/db.js";
 import type { SymbolDb } from "../symbols/schema.js";
 import { isInsideRoot, resolveResPath } from "./paths.js";
@@ -145,20 +146,15 @@ export function scanScript(src: string): ScriptInfo {
   return { ext, funcs };
 }
 
-const scriptCache = new Map<string, { mtimeMs: number; size: number; info: ScriptInfo }>();
-
-/** Cached per path and invalidated on change, so each script is read once per run. */
-function scriptInfo(abs: string): ScriptInfo | null {
-  let st;
-  try {
-    st = statSync(abs);
-  } catch {
-    return null;
+/** Scanned once per run per script (null when unreadable), through the per-run read cache. */
+function scriptInfo(root: string, cfg: ResolvedConfig, abs: string): ScriptInfo | null {
+  const cache = runMemo(root, cfg, "scriptInfo", () => new Map<string, ScriptInfo | null>());
+  let info = cache.get(abs);
+  if (info === undefined) {
+    const src = tryReadSource(root, cfg, abs);
+    info = src === null ? null : scanScript(src);
+    cache.set(abs, info);
   }
-  const hit = scriptCache.get(abs);
-  if (hit && hit.mtimeMs === st.mtimeMs && hit.size === st.size) return hit.info;
-  const info = scanScript(readFileSync(abs, "utf-8"));
-  scriptCache.set(abs, { mtimeMs: st.mtimeMs, size: st.size, info });
   return info;
 }
 
@@ -168,7 +164,7 @@ function scriptInfo(abs: string): ScriptInfo | null {
  * script that directly `extends` a built-in class, so the full method set is
  * known (the script's own funcs plus the engine class chain).
  */
-export function checkConnections(rel: string, file: GodotFile, root: string): Finding[] {
+export function checkConnections(rel: string, file: GodotFile, root: string, cfg: ResolvedConfig): Finding[] {
   const connections = sectionsOfKind(file, "connection");
   if (connections.length === 0) return [];
   const db = newestDb();
@@ -190,7 +186,7 @@ export function checkConnections(rel: string, file: GodotFile, root: string): Fi
     if (script?.kind !== "extResource" || !script.ref) continue;
     const resPath = extPaths.get(script.ref);
     const abs = resPath ? resolveResPath(root, resPath) : null;
-    const info = abs && isInsideRoot(root, abs) ? scriptInfo(abs) : null;
+    const info = abs && isInsideRoot(root, abs) ? scriptInfo(root, cfg, abs) : null;
     if (!info) continue; // missing scripts are reported elsewhere
 
     const ext = info.ext;

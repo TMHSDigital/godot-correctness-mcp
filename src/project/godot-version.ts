@@ -1,5 +1,3 @@
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { PINNED_GODOT_VERSIONS, type GodotVersion } from "../capabilities.js";
 import { parseGodotFile } from "../godot/text-format.js";
 
@@ -10,16 +8,14 @@ const compareVersions = (a: string, b: string): number => {
 };
 
 /**
- * The Godot version a project declares in project.godot
+ * The Godot version declared in project.godot contents
  * (`[application] config/features=PackedStringArray("4.5", "Forward Plus")`),
- * or null when there is no project.godot or no version feature.
+ * or null when there is no version feature.
  */
-export function readProjectGodotVersion(projectRoot: string): string | null {
-  const path = join(projectRoot, "project.godot");
-  if (!existsSync(path)) return null;
+export function godotVersionFromProjectSource(source: string): string | null {
   let raw: string | undefined;
   try {
-    const file = parseGodotFile(readFileSync(path, "utf-8"));
+    const file = parseGodotFile(source);
     raw = file.sections.find((s) => s.kind === "application")?.properties["config/features"]?.raw;
   } catch {
     return null;

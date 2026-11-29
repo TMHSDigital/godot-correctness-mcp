@@ -1,7 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { z } from "zod";
-import { readProjectGodotVersion } from "../project/godot-version.js";
+import { seedSource } from "../project/files.js";
+import { godotVersionFromProjectSource } from "../project/godot-version.js";
 import { RULE_INFO } from "./catalog.js";
 import type { Finding, Severity } from "./types.js";
 
@@ -87,8 +88,21 @@ export function resolveConfig(
 
 /** Load and validate the config from a project root, or defaults when absent. */
 export function loadConfig(projectRoot: string): ResolvedConfig {
+  // Read project.godot once; the run's checks reuse these contents.
+  const projectPath = join(projectRoot, "project.godot");
+  let projectSource: string | null = null;
+  try {
+    projectSource = readFileSync(projectPath, "utf-8");
+  } catch {
+    // no project.godot: validate_project_config reports it
+  }
+  const cfg = loadConfigWith(projectRoot, projectSource === null ? null : godotVersionFromProjectSource(projectSource));
+  if (projectSource !== null) seedSource(projectRoot, cfg, projectPath, projectSource);
+  return cfg;
+}
+
+function loadConfigWith(projectRoot: string, godotVersion: string | null): ResolvedConfig {
   const path = join(projectRoot, CONFIG_FILENAME);
-  const godotVersion = readProjectGodotVersion(projectRoot);
   if (!existsSync(path)) return resolveConfig({}, godotVersion);
   let raw: unknown;
   try {

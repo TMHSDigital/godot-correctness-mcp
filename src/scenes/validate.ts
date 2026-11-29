@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import picomatch from "picomatch";
 import {
@@ -10,7 +10,7 @@ import {
 } from "../godot/text-format.js";
 import { applyRuleConfig, CONFIG_FILENAME, loadConfig, type ResolvedConfig } from "../lint/config.js";
 import type { Finding, Severity } from "../lint/types.js";
-import { projectFiles, readSource } from "../project/files.js";
+import { projectFiles, readSource, runMemo, tryReadSource } from "../project/files.js";
 import { walkProject } from "../project/walk.js";
 import { checkInputActionUsage } from "./input-actions.js";
 import { existsInProject, isInsideRoot, looksLikeResourcePath, resolveResPath } from "./paths.js";
@@ -70,9 +70,11 @@ function extRefs(section: GodotSection): { key: string; ref: string; line: numbe
  * Build the uid index on first use. It deliberately ignores `exclude`, since
  * references into excluded folders (e.g. addons/) are still valid targets.
  */
-function lazyUidIndex(root: string): () => UidIndex {
-  let index: UidIndex | undefined;
-  return () => (index ??= buildUidIndex(root, () => false));
+function lazyUidIndex(root: string, cfg: ResolvedConfig): () => UidIndex {
+  // Built once per run and shared by every check; files are read through the
+  // per-run cache, so scenes read here are not read again when validated.
+  return () =>
+    runMemo(root, cfg, "uidIndex", () => buildUidIndex(root, () => false, (f) => tryReadSource(root, cfg, f)));
 }
 
 /**
@@ -181,7 +183,7 @@ function checkExtResource(
 export function validateScenes(root: string, config?: ResolvedConfig): Finding[] {
   const cfg = config ?? loadConfig(root);
   const findings: Finding[] = [];
-  const uids = lazyUidIndex(root);
+  const uids = lazyUidIndex(root, cfg);
 
   for (const { full, rel } of projectFiles(root, cfg, ".tscn")) {
     const file = parseGodotFile(readSource(root, cfg, full));
@@ -215,7 +217,7 @@ export function validateScenes(root: string, config?: ResolvedConfig): Finding[]
     findings.push(
       ...checkSubResourceRefs(rel, file),
       ...checkNodeParents(rel, file),
-      ...checkConnections(rel, file, root),
+      ...checkConnections(rel, file, root, cfg),
     );
   }
   return applyRuleConfig(findings, cfg);
@@ -230,12 +232,12 @@ export function validateProjectConfig(root: string, config?: ResolvedConfig): Fi
       "No project.godot found at the project root.", "Point the tool at a Godot project root.")], cfg);
   }
   const rel = "project.godot";
-  const file = parseGodotFile(readFileSync(projectPath, "utf-8"));
+  const file = parseGodotFile(readSource(root, cfg, projectPath));
   const findings: Finding[] = [];
 
   const app = file.sections.find((s) => s.kind === "application");
   const mainScene = app?.properties["run/main_scene"];
-  const uids = lazyUidIndex(root);
+  const uids = lazyUidIndex(root, cfg);
 
   if (mainScene?.kind === "string" && mainScene.string) {
     const { status } = resolvePathOrUid(root, mainScene.string, uids);
@@ -287,13 +289,10 @@ export function validateProjectConfig(root: string, config?: ResolvedConfig): Fi
   return applyRuleConfig(findings, cfg);
 }
 
-function readClassName(gdAbsPath: string): string | null {
-  try {
-    const m = /^[ \t]*class_name[ \t]+(\w+)/m.exec(readFileSync(gdAbsPath, "utf-8"));
-    return m ? m[1] : null;
-  } catch {
-    return null;
-  }
+function readClassName(root: string, cfg: ResolvedConfig, gdAbsPath: string): string | null {
+  const src = tryReadSource(root, cfg, gdAbsPath);
+  const m = src === null ? null : /^[ \t]*class_name[ \t]+(\w+)/m.exec(src);
+  return m ? m[1]! : null;
 }
 
 export interface RegistryEntry {
@@ -312,7 +311,7 @@ export function validateRegistries(root: string, config?: ResolvedConfig): Regis
   const exclude = picomatch(cfg.exclude, { dot: true });
   const findings: Finding[] = [];
   const entries: RegistryEntry[] = [];
-  const uids = lazyUidIndex(root);
+  const uids = lazyUidIndex(root, cfg);
 
   for (const configured of cfg.registryDirs) {
     const dirRel = configured.replace(/^res:\/\//, "");
@@ -330,7 +329,7 @@ export function validateRegistries(root: string, config?: ResolvedConfig): Regis
       continue;
     }
     for (const { full, rel } of walkProject(root, { exts: [".tres"], exclude }, dirAbs)) {
-      const file = parseGodotFile(readFileSync(full, "utf-8"));
+      const file = parseGodotFile(readSource(root, cfg, full));
 
       if (!file.header || file.header.kind !== "gd_resource") {
         findings.push(finding(rel, 1, "registry-parse-error", "error",
@@ -358,7 +357,7 @@ export function validateRegistries(root: string, config?: ResolvedConfig): Regis
             `Registry script target does not exist: ${path ?? uid ?? scriptRef.ref}`,
             "Fix the script ext_resource path or restore the .gd."));
         } else {
-          scriptClass = readClassName(r.loads);
+          scriptClass = readClassName(root, cfg, r.loads);
         }
       }
       entries.push({ file: rel, scriptClass });

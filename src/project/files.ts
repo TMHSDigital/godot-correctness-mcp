@@ -14,6 +14,8 @@ import { walkProject, type WalkedFile } from "./walk.js";
 interface RunIndex {
   walks: Map<string, WalkedFile[]>;
   sources: Map<string, string>;
+  /** Values derived from files (the uid index, scanned scripts), by name. */
+  memos: Map<string, unknown>;
 }
 
 const runs = new WeakMap<ResolvedConfig, Map<string, RunIndex>>();
@@ -22,7 +24,7 @@ function runIndex(root: string, cfg: ResolvedConfig): RunIndex {
   let perRoot = runs.get(cfg);
   if (!perRoot) runs.set(cfg, (perRoot = new Map()));
   let idx = perRoot.get(root);
-  if (!idx) perRoot.set(root, (idx = { walks: new Map(), sources: new Map() }));
+  if (!idx) perRoot.set(root, (idx = { walks: new Map(), sources: new Map(), memos: new Map() }));
   return idx;
 }
 
@@ -47,7 +49,7 @@ export function scriptFiles(root: string, cfg: ResolvedConfig): WalkedFile[] {
   return projectFiles(root, cfg, ".gd").filter(({ rel }) => isIncluded(rel));
 }
 
-/** File contents, read at most once per run. */
+/** File contents, read at most once per run. Throws like `readFileSync` when the file is missing. */
 export function readSource(root: string, cfg: ResolvedConfig, full: string): string {
   const idx = runIndex(root, cfg);
   let src = idx.sources.get(full);
@@ -56,4 +58,25 @@ export function readSource(root: string, cfg: ResolvedConfig, full: string): str
     idx.sources.set(full, src);
   }
   return src;
+}
+
+/** Record contents already read (e.g. project.godot while loading the config), so the run does not read it again. */
+export function seedSource(root: string, cfg: ResolvedConfig, full: string, source: string): void {
+  runIndex(root, cfg).sources.set(full, source);
+}
+
+/** `readSource`, or null when the file cannot be read. */
+export function tryReadSource(root: string, cfg: ResolvedConfig, full: string): string | null {
+  try {
+    return readSource(root, cfg, full);
+  } catch {
+    return null;
+  }
+}
+
+/** A value computed once per run (per config and root) and shared by every check. */
+export function runMemo<T>(root: string, cfg: ResolvedConfig, name: string, compute: () => T): T {
+  const { memos } = runIndex(root, cfg);
+  if (!memos.has(name)) memos.set(name, compute());
+  return memos.get(name) as T;
 }

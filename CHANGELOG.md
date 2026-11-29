@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 - `stringly-nodepath` no longer offers an auto-fix: rewriting `get_node("A/B")` to `$A/B` keeps the same hard-coded path. Its suggestion now points to an exported `Node`/`NodePath` or a `%UniqueName` node (#109)
 - `gdcorrect lint --fix --baseline` leaves findings that are in the baseline alone and only fixes new ones (#109)
+- `report` and the scene, project and registry checks read each project file once per run: the uid index is built once and shared, and scripts, `project.godot` and registry resources go through the per-run cache. The process-wide script cache is gone, so a long-running MCP server no longer keeps scripts from earlier calls. On a 3000-script benchmark, file reads drop from 17,203 to 6,502 and `report` from about 10.2 s to 6.5 s (#126)
 
 ### Fixed
 
