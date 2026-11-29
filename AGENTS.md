@@ -80,6 +80,7 @@ Keeps repository labels in sync.
 - No hardcoded credentials. Nothing in CI scans for them, so review for secrets before committing (`gitleaks` works locally).
 - Conventional commits; bump the version deliberately (CI tags and publishes it).
 - `mcp-tools.json` is generated: run `npm run generate:tools` after changing a tool. `test/tools.test.ts` fails when it drifts from the registered tools.
+- `schema/config.schema.json` is generated from the rule catalogue: run `npm run generate:schema` after adding a rule or changing config keys. `test/config-schema.test.ts` fails when it drifts.
 
 ## Adding content
 

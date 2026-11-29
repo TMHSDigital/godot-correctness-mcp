@@ -48,6 +48,7 @@ Use [Conventional Commits](https://www.conventionalcommits.org/):
 
 - Register the tool with `server.registerTool` in `src/tools/`
 - Run `npm run generate:tools` to refresh `mcp-tools.json` (a test fails if it is stale)
+- Run `npm run generate:schema` to refresh `schema/config.schema.json` after adding a rule or changing config keys (a test fails if it is stale)
 - Add vitest tests
 
 Maintainers bump the version in `package.json` (`npm version <patch|minor|major> --no-git-tag-version`); CI tags and publishes it when it lands on `main`.

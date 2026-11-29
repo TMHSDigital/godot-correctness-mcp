@@ -1,0 +1,767 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://unpkg.com/@tmhs/godot-correctness-mcp/schema/config.schema.json",
+  "title": "godot-correctness.config.json",
+  "description": "Configuration for gdcorrect / godot-correctness-mcp. Every field is optional.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "JSON Schema pointer for editors; ignored."
+    },
+    "$comment": {
+      "type": "string",
+      "description": "Free-form comment; ignored."
+    },
+    "include": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Globs (relative to the project root) of scripts to check. Default [\"**/*.gd\"]."
+    },
+    "exclude": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Globs to skip. Default [\"**/.godot/**\"]."
+    },
+    "rules": {
+      "type": "object",
+      "description": "Per-rule settings, keyed by rule id.",
+      "properties": {
+        "delta-misuse": {
+          "type": "object",
+          "description": "velocity = speed * delta before move_and_slide() (double-scaled); or delta-less position/rotation change in _process. Default severity: error.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Turn the rule off with false (default true)."
+            },
+            "severity": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "info"
+              ],
+              "description": "Override the rule's severity."
+            },
+            "options": {
+              "type": "object",
+              "description": "Per-rule options (this rule reads none today)."
+            }
+          },
+          "additionalProperties": false
+        },
+        "get-node-in-process": {
+          "type": "object",
+          "description": "Node lookups ($ or get_node()) inside _process/_physics_process run every frame. Default severity: warning.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Turn the rule off with false (default true)."
+            },
+            "severity": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "info"
+              ],
+              "description": "Override the rule's severity."
+            },
+            "options": {
+              "type": "object",
+              "description": "Per-rule options (this rule reads none today)."
+            }
+          },
+          "additionalProperties": false
+        },
+        "missing-onready": {
+          "type": "object",
+          "description": "Class-level node-path member initialized without @onready. Default severity: warning.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Turn the rule off with false (default true)."
+            },
+            "severity": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "info"
+              ],
+              "description": "Override the rule's severity."
+            },
+            "options": {
+              "type": "object",
+              "description": "Per-rule options (this rule reads none today)."
+            }
+          },
+          "additionalProperties": false
+        },
+        "untyped-declaration": {
+          "type": "object",
+          "description": "Variable declared without a type hint or ':=' inference. Default severity: warning.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Turn the rule off with false (default true)."
+            },
+            "severity": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "info"
+              ],
+              "description": "Override the rule's severity."
+            },
+            "options": {
+              "type": "object",
+              "description": "Per-rule options (this rule reads none today)."
+            }
+          },
+          "additionalProperties": false
+        },
+        "await-misuse": {
+          "type": "object",
+          "description": "await applied to a literal value (expects a signal or coroutine). Default severity: warning.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Turn the rule off with false (default true)."
+            },
+            "severity": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "info"
+              ],
+              "description": "Override the rule's severity."
+            },
+            "options": {
+              "type": "object",
+              "description": "Per-rule options (this rule reads none today)."
+            }
+          },
+          "additionalProperties": false
+        },
+        "stringly-nodepath": {
+          "type": "object",
+          "description": "String-literal node path passed to a node lookup or NodePath(). Default severity: info.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Turn the rule off with false (default true)."
+            },
+            "severity": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "info"
+              ],
+              "description": "Override the rule's severity."
+            },
+            "options": {
+              "type": "object",
+              "description": "Per-rule options (this rule reads none today)."
+            }
+          },
+          "additionalProperties": false
+        },
+        "connect-without-disconnect": {
+          "type": "object",
+          "description": "Signal connected in _ready() with no matching disconnect or one-shot flag. Default severity: info.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Turn the rule off with false (default true)."
+            },
+            "severity": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "info"
+              ],
+              "description": "Override the rule's severity."
+            },
+            "options": {
+              "type": "object",
+              "description": "Per-rule options (this rule reads none today)."
+            }
+          },
+          "additionalProperties": false
+        },
+        "float-grid-equality": {
+          "type": "object",
+          "description": "Direct == / != on float or Vector values (floating-point precision). Default severity: info.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Turn the rule off with false (default true)."
+            },
+            "severity": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "info"
+              ],
+              "description": "Override the rule's severity."
+            },
+            "options": {
+              "type": "object",
+              "description": "Per-rule options (this rule reads none today)."
+            }
+          },
+          "additionalProperties": false
+        },
+        "removed-api-usage": {
+          "type": "object",
+          "description": "Engine API removed (or call made invalid) in the target Godot version. Default severity: warning.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Turn the rule off with false (default true)."
+            },
+            "severity": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "info"
+              ],
+              "description": "Override the rule's severity."
+            },
+            "options": {
+              "type": "object",
+              "properties": {
+                "targetVersion": {
+                  "type": "string",
+                  "enum": [
+                    "4.4",
+                    "4.5"
+                  ],
+                  "description": "Godot version to check against (default: the version project.godot declares)."
+                },
+                "fromVersion": {
+                  "type": "string",
+                  "enum": [
+                    "4.4",
+                    "4.5"
+                  ],
+                  "description": "Version the project is migrating from (default: the pinned version before the target)."
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "unused-suppression": {
+          "type": "object",
+          "description": "A gdcorrect-ignore comment that silenced nothing. Default severity: info.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Turn the rule off with false (default true)."
+            },
+            "severity": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "info"
+              ],
+              "description": "Override the rule's severity."
+            },
+            "options": {
+              "type": "object",
+              "description": "Per-rule options (this rule reads none today)."
+            }
+          },
+          "additionalProperties": false
+        },
+        "scene-missing-ext-resource-id": {
+          "type": "object",
+          "description": "ExtResource(\"id\") reference with no matching [ext_resource]. Default severity: error.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Turn the rule off with false (default true)."
+            },
+            "severity": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "info"
+              ],
+              "description": "Override the rule's severity."
+            },
+            "options": {
+              "type": "object",
+              "description": "Per-rule options (this rule reads none today)."
+            }
+          },
+          "additionalProperties": false
+        },
+        "scene-duplicate-resource-id": {
+          "type": "object",
+          "description": "Two [ext_resource] sections share an id. Default severity: error.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Turn the rule off with false (default true)."
+            },
+            "severity": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "info"
+              ],
+              "description": "Override the rule's severity."
+            },
+            "options": {
+              "type": "object",
+              "description": "Per-rule options (this rule reads none today)."
+            }
+          },
+          "additionalProperties": false
+        },
+        "scene-ext-resource-missing": {
+          "type": "object",
+          "description": "[ext_resource] path (or its uid target) does not exist. Default severity: error.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Turn the rule off with false (default true)."
+            },
+            "severity": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "info"
+              ],
+              "description": "Override the rule's severity."
+            },
+            "options": {
+              "type": "object",
+              "description": "Per-rule options (this rule reads none today)."
+            }
+          },
+          "additionalProperties": false
+        },
+        "scene-ext-resource-path-stale": {
+          "type": "object",
+          "description": "[ext_resource] path is missing but its uid resolves elsewhere. Default severity: warning.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Turn the rule off with false (default true)."
+            },
+            "severity": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "info"
+              ],
+              "description": "Override the rule's severity."
+            },
+            "options": {
+              "type": "object",
+              "description": "Per-rule options (this rule reads none today)."
+            }
+          },
+          "additionalProperties": false
+        },
+        "scene-ext-resource-uid-mismatch": {
+          "type": "object",
+          "description": "[ext_resource] uid belongs to a different file than its path. Default severity: warning.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Turn the rule off with false (default true)."
+            },
+            "severity": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "info"
+              ],
+              "description": "Override the rule's severity."
+            },
+            "options": {
+              "type": "object",
+              "description": "Per-rule options (this rule reads none today)."
+            }
+          },
+          "additionalProperties": false
+        },
+        "scene-ext-resource-uid-unknown": {
+          "type": "object",
+          "description": "uid-only [ext_resource] matches no uid in the project. Default severity: warning.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Turn the rule off with false (default true)."
+            },
+            "severity": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "info"
+              ],
+              "description": "Override the rule's severity."
+            },
+            "options": {
+              "type": "object",
+              "description": "Per-rule options (this rule reads none today)."
+            }
+          },
+          "additionalProperties": false
+        },
+        "scene-missing-sub-resource-id": {
+          "type": "object",
+          "description": "SubResource(\"id\") reference with no matching [sub_resource]. Default severity: error.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Turn the rule off with false (default true)."
+            },
+            "severity": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "info"
+              ],
+              "description": "Override the rule's severity."
+            },
+            "options": {
+              "type": "object",
+              "description": "Per-rule options (this rule reads none today)."
+            }
+          },
+          "additionalProperties": false
+        },
+        "scene-node-parent-missing": {
+          "type": "object",
+          "description": "[node] parent path is not declared in the scene. Default severity: error.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Turn the rule off with false (default true)."
+            },
+            "severity": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "info"
+              ],
+              "description": "Override the rule's severity."
+            },
+            "options": {
+              "type": "object",
+              "description": "Per-rule options (this rule reads none today)."
+            }
+          },
+          "additionalProperties": false
+        },
+        "scene-connection-method-missing": {
+          "type": "object",
+          "description": "[connection] targets a method that does not exist on the target script. Default severity: error.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Turn the rule off with false (default true)."
+            },
+            "severity": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "info"
+              ],
+              "description": "Override the rule's severity."
+            },
+            "options": {
+              "type": "object",
+              "description": "Per-rule options (this rule reads none today)."
+            }
+          },
+          "additionalProperties": false
+        },
+        "scene-node-path-missing": {
+          "type": "object",
+          "description": "$Path / get_node(\"...\") literal does not exist in a scene using the script. Default severity: warning.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Turn the rule off with false (default true)."
+            },
+            "severity": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "info"
+              ],
+              "description": "Override the rule's severity."
+            },
+            "options": {
+              "type": "object",
+              "description": "Per-rule options (this rule reads none today)."
+            }
+          },
+          "additionalProperties": false
+        },
+        "project-missing": {
+          "type": "object",
+          "description": "No project.godot at the project root. Default severity: error.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Turn the rule off with false (default true)."
+            },
+            "severity": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "info"
+              ],
+              "description": "Override the rule's severity."
+            },
+            "options": {
+              "type": "object",
+              "description": "Per-rule options (this rule reads none today)."
+            }
+          },
+          "additionalProperties": false
+        },
+        "project-main-scene-missing": {
+          "type": "object",
+          "description": "run/main_scene does not resolve to an existing scene. Default severity: error.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Turn the rule off with false (default true)."
+            },
+            "severity": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "info"
+              ],
+              "description": "Override the rule's severity."
+            },
+            "options": {
+              "type": "object",
+              "description": "Per-rule options (this rule reads none today)."
+            }
+          },
+          "additionalProperties": false
+        },
+        "project-autoload-missing": {
+          "type": "object",
+          "description": "[autoload] entry points at a missing file. Default severity: error.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Turn the rule off with false (default true)."
+            },
+            "severity": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "info"
+              ],
+              "description": "Override the rule's severity."
+            },
+            "options": {
+              "type": "object",
+              "description": "Per-rule options (this rule reads none today)."
+            }
+          },
+          "additionalProperties": false
+        },
+        "project-input-malformed": {
+          "type": "object",
+          "description": "[input] action is not a well-formed dictionary. Default severity: warning.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Turn the rule off with false (default true)."
+            },
+            "severity": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "info"
+              ],
+              "description": "Override the rule's severity."
+            },
+            "options": {
+              "type": "object",
+              "description": "Per-rule options (this rule reads none today)."
+            }
+          },
+          "additionalProperties": false
+        },
+        "project-input-action-undefined": {
+          "type": "object",
+          "description": "Input action name used in a script is not defined in [input]. Default severity: warning.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Turn the rule off with false (default true)."
+            },
+            "severity": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "info"
+              ],
+              "description": "Override the rule's severity."
+            },
+            "options": {
+              "type": "object",
+              "description": "Per-rule options (this rule reads none today)."
+            }
+          },
+          "additionalProperties": false
+        },
+        "registry-parse-error": {
+          "type": "object",
+          "description": "Registry .tres is not a valid Godot text resource. Default severity: error.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Turn the rule off with false (default true)."
+            },
+            "severity": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "info"
+              ],
+              "description": "Override the rule's severity."
+            },
+            "options": {
+              "type": "object",
+              "description": "Per-rule options (this rule reads none today)."
+            }
+          },
+          "additionalProperties": false
+        },
+        "registry-script-missing": {
+          "type": "object",
+          "description": "Registry resource script does not resolve to an existing .gd. Default severity: error.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Turn the rule off with false (default true)."
+            },
+            "severity": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "info"
+              ],
+              "description": "Override the rule's severity."
+            },
+            "options": {
+              "type": "object",
+              "description": "Per-rule options (this rule reads none today)."
+            }
+          },
+          "additionalProperties": false
+        },
+        "registry-dangling-path": {
+          "type": "object",
+          "description": "Registry property that looks like a resource path points at a missing file. Default severity: error.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Turn the rule off with false (default true)."
+            },
+            "severity": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "info"
+              ],
+              "description": "Override the rule's severity."
+            },
+            "options": {
+              "type": "object",
+              "description": "Per-rule options (this rule reads none today)."
+            }
+          },
+          "additionalProperties": false
+        },
+        "registry-dir-missing": {
+          "type": "object",
+          "description": "registryDirs entry does not exist or lies outside the project root. Default severity: error.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Turn the rule off with false (default true)."
+            },
+            "severity": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "info"
+              ],
+              "description": "Override the rule's severity."
+            },
+            "options": {
+              "type": "object",
+              "description": "Per-rule options (this rule reads none today)."
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "registryDirs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Directories of data-driven .tres registries to deep-validate (res:// prefix accepted)."
+    },
+    "pathPropertyPatterns": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Property-name globs whose string values are treated as resource paths."
+    }
+  },
+  "additionalProperties": false
+}

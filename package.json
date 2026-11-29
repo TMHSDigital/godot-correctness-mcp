@@ -11,6 +11,7 @@
   "files": [
     "dist",
     "data",
+    "schema",
     "skills",
     "README.md",
     "LICENSE",
@@ -24,6 +25,7 @@
     "lint": "eslint .",
     "validate:artifacts": "tsx scripts/validate-symbol-db.ts",
     "generate:tools": "tsx scripts/generate-mcp-tools.ts",
+    "generate:schema": "tsx scripts/generate-config-schema.ts",
     "dev": "tsx watch src/index.ts",
     "prepublishOnly": "npm run build"
   },

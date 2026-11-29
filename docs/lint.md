@@ -62,6 +62,12 @@ defaults apply when the file is absent. See
   [scenes.md](scenes.md).
 - `rules.<id>.options`: per-rule options (currently read by `removed-api-usage`).
 - `registryDirs`, `pathPropertyPatterns`: list your `.tres` registry directories in `registryDirs` to enable the registry validator (see [scenes.md](scenes.md)).
+- `$schema`: point it at the JSON Schema shipped in the package for editor
+  autocomplete and validation of keys, rule ids, severities, and
+  `removed-api-usage` options:
+  `"$schema": "https://unpkg.com/@tmhs/godot-correctness-mcp/schema/config.schema.json"`
+  (or `./node_modules/@tmhs/godot-correctness-mcp/schema/config.schema.json`
+  when the package is installed locally).
 
 Unknown top-level keys (for example a typo like `exlude`), unknown rule ids in
 `rules`, and unknown keys inside a rule entry (for example `enable` or

@@ -1,4 +1,5 @@
 {
+  "$schema": "https://unpkg.com/@tmhs/godot-correctness-mcp/schema/config.schema.json",
   "$comment": "Copy to 'godot-correctness.config.json' at your project root. All fields are optional; defaults apply when omitted or when the file is absent. List your .tres registry directories in 'registryDirs' (e.g. [\"resources/registries\"]) to enable validate-registries.",
   "include": ["**/*.gd"],
   "exclude": ["**/.godot/**", "**/addons/**"],
