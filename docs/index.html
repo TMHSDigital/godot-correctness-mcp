@@ -165,7 +165,7 @@
         <ul class="facts">
           <li>Node.js 22 or newer</li>
           <li>Godot 4.4 and 4.5 API data, GDScript only</li>
-          <li>Version 0.2.0 on npm as <code>@tmhs/godot-correctness-mcp</code></li>
+          <li>Version 0.3.0 on npm as <code>@tmhs/godot-correctness-mcp</code></li>
         </ul>
         </div>
       </div>
@@ -179,10 +179,10 @@
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: Lint GDScript (fails on error-severity findings)
-        run: npx -y -p @tmhs/godot-correctness-mcp@^0.2 gdcorrect lint . --format json
+        run: npx -y -p @tmhs/godot-correctness-mcp@^0.3 gdcorrect lint . --format json
       <span class="c"># Only checks something once registryDirs is set in godot-correctness.config.json.</span>
       - name: Validate registries
-        run: npx -y -p @tmhs/godot-correctness-mcp@^0.2 gdcorrect validate-registries . --format json</code></pre></div>
+        run: npx -y -p @tmhs/godot-correctness-mcp@^0.3 gdcorrect validate-registries . --format json</code></pre></div>
       </div>
     </div>
 
@@ -215,7 +215,7 @@ gdcorrect lint . --files player.gd,enemy.gd</code></pre></div>
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: gdcorrect (SARIF)
-        run: npx -y -p @tmhs/godot-correctness-mcp@^0.2 gdcorrect report . --format sarif > gdcorrect.sarif
+        run: npx -y -p @tmhs/godot-correctness-mcp@^0.3 gdcorrect report . --format sarif > gdcorrect.sarif
         continue-on-error: true   <span class="c"># let the upload step run; code scanning gates the PR</span>
       - uses: github/codeql-action/upload-sarif@v3
         with: { sarif_file: gdcorrect.sarif }</code></pre></div>

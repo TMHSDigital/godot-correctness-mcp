@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-29
+
 ### Added
 
 - `--format github` prints GitHub Actions workflow-command annotations (`::error file=...,line=...,col=...,title=<rule>::<message>`, with `info` as `::notice`), so findings show inline on pull requests without SARIF upload or code scanning (#123)

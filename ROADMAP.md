@@ -27,6 +27,12 @@
 - [x] Node-path validation against owning scenes
 - [x] Machine-applicable fixes (`--fix`, SARIF `fixes`)
 
+### v0.3.0 -- Precision and CI output (shipped)
+
+- [x] `--format github` workflow-command annotations
+- [x] Same JSON from the CLI and the MCP tools, with or without a baseline
+- [x] False-positive fixes in `delta-misuse`, `removed-api-usage`, node paths, and suppressions
+
 ### Next
 
 - [ ] `signal-callback-arity` lint rule (see BACKLOG.md)

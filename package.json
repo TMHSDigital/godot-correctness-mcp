@@ -1,6 +1,6 @@
 {
   "name": "@tmhs/godot-correctness-mcp",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Offline static correctness MCP server for Godot 4.x GDScript projects",
   "type": "module",
   "main": "dist/index.js",
