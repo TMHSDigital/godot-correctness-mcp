@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { parseArgs, runCli, validateArgs } from "../src/cli.js";
 
 const tmp = mkdtempSync(join(tmpdir(), "gdc-cli-"));
@@ -357,20 +357,24 @@ describe("--files and --changed-since", () => {
     });
   });
 
-  it("--changed-since lints committed, uncommitted and untracked changes since a ref", async () => {
+  it("--changed-since lints committed, uncommitted and untracked changes since a ref", { timeout: 30_000 }, async (ctx) => {
     const { execFileSync } = await import("node:child_process");
     const root = project("changed", { "jogador_é.gd": "var o = 1\n", "kept.gd": "var k = 1\n" });
-    const git = (...a: string[]) => execFileSync("git", ["-C", root, ...a], { stdio: "ignore" });
+    // gpgsign off: a developer's global commit signing must not break the test.
+    const git = (...a: string[]) =>
+      execFileSync("git", ["-C", root, "-c", "user.email=t@t", "-c", "user.name=t", "-c", "commit.gpgsign=false", ...a], {
+        stdio: "ignore",
+      });
     try {
       git("init", "-q");
     } catch {
-      return; // git unavailable
+      ctx.skip(); // git unavailable
     }
-    git("-c", "user.email=t@t", "-c", "user.name=t", "add", ".");
-    git("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "base");
+    git("add", ".");
+    git("commit", "-qm", "base");
     writeFileSync(join(root, "committed.gd"), "var c = 1\n");
     git("add", "committed.gd");
-    git("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "next");
+    git("commit", "-qm", "next");
     writeFileSync(join(root, "jogador_é.gd"), "var o = 2\n"); // uncommitted change
     writeFileSync(join(root, "玩家.gd"), "var n = 1\n"); // untracked
     const r = await cli("lint", root, "--changed-since", "HEAD~1");
@@ -383,6 +387,67 @@ describe("--files and --changed-since", () => {
     expect(files(both.out).sort()).toEqual(["committed.gd", "jogador_é.gd", "玩家.gd"]);
     expect((await cli("lint", root, "--changed-since", "--bad")).code).toBe(2);
     expect((await cli("lint", root, "--changed-since", "no-such-ref")).code).toBe(2);
+  });
+
+  it("--changed-since edge cases (#113)", { timeout: 30_000 }, async (ctx) => {
+    const { execFileSync } = await import("node:child_process");
+    const root = project("changed-edges", { "gone.gd": "var g = 1\n", "old_name.gd": "var o = 1\n", "x.gd": "var x = 1\n" });
+    const git = (...a: string[]) =>
+      execFileSync("git", ["-C", root, "-c", "user.email=t@t", "-c", "user.name=t", "-c", "commit.gpgsign=false", ...a], {
+        stdio: "ignore",
+      });
+    try {
+      git("init", "-q");
+    } catch {
+      ctx.skip();
+    }
+    git("add", ".");
+    git("commit", "-qm", "base");
+    git("rm", "-q", "gone.gd"); // deleted since the ref: not reported, no crash
+    git("mv", "old_name.gd", "new_name.gd"); // renamed: reported under the new path
+    writeFileSync(join(root, "x.gd"), "var x = 2\n");
+    const r = await cli("lint", root, "--changed-since", "HEAD");
+    expect(r.code).toBe(0);
+    expect(files(r.out).sort()).toEqual(["new_name.gd", "x.gd"]);
+    // --files and --changed-since combine without duplicates.
+    expect(files((await cli("lint", root, "--files", "x.gd", "--changed-since", "HEAD")).out).sort()).toEqual([
+      "new_name.gd", "x.gd",
+    ]);
+    const leading = await cli("lint", root, "--changed-since=-x");
+    expect(leading.code).toBe(2);
+    expect(leading.err).toContain("Invalid git ref: -x");
+  });
+
+  it("--changed-since outside a git work tree exits 2 with git's reason", async () => {
+    const outside = mkdtempSync(join(tmpdir(), "gdc-nogit-"));
+    // The temp dir may itself sit inside a repository (e.g. a home directory under git).
+    const ceiling = process.env["GIT_CEILING_DIRECTORIES"];
+    process.env["GIT_CEILING_DIRECTORIES"] = dirname(outside);
+    try {
+      writeFileSync(join(outside, "a.gd"), "var a = 1\n");
+      const r = await cli("lint", outside, "--changed-since", "HEAD");
+      expect(r.code).toBe(2);
+      expect(r.err).toContain("git diff failed");
+    } finally {
+      if (ceiling === undefined) delete process.env["GIT_CEILING_DIRECTORIES"];
+      else process.env["GIT_CEILING_DIRECTORIES"] = ceiling;
+      rmSync(outside, { recursive: true, force: true });
+    }
+  });
+
+  it("relative --files resolve against the current directory or the project root (#113)", async () => {
+    const root = project("files-relative", { "a.gd": "var a = 1\n", "sub/b.gd": "var b = 1\n" });
+    const cwd = vi.spyOn(process, "cwd");
+    try {
+      cwd.mockReturnValue(root);
+      expect(files((await cli("lint", root, "--files", "sub/b.gd")).out)).toEqual(["sub/b.gd"]);
+      cwd.mockReturnValue(join(root, "sub"));
+      expect(files((await cli("lint", root, "--files", "b.gd")).out)).toEqual(["sub/b.gd"]);
+      cwd.mockReturnValue(tmpdir());
+      expect(files((await cli("lint", root, "--files", "a.gd")).out)).toEqual(["a.gd"]);
+    } finally {
+      cwd.mockRestore();
+    }
   });
 });
 

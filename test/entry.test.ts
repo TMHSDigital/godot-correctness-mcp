@@ -39,7 +39,19 @@ describe("isMainModule", () => {
   });
 });
 
-describe("built CLI exit codes", () => {
+/**
+ * These tests run the built CLI. Locally a missing build skips them; in CI
+ * (where npm test runs after npm run build) a missing build is a failure, so
+ * the only real-process exit-code tests can never be skipped silently.
+ */
+function requireBuilt(ctx: { skip: () => void }, cli: string): void {
+  if (existsSync(cli)) return;
+  if (process.env["CI"]) throw new Error(`${cli} is missing: run npm run build before npm test.`);
+  ctx.skip();
+}
+
+// Spawning node is slow on loaded Windows runners; the default 5 s is too tight.
+describe("built CLI exit codes", { timeout: 30_000 }, () => {
   const cli = resolve("dist/cli.js");
   const run = (...args: string[]) =>
     spawnSync(process.execPath, [cli, ...args], { encoding: "utf-8" });
@@ -47,30 +59,30 @@ describe("built CLI exit codes", () => {
   // Spawned directly (no symlink) so this also runs on Windows CI, where
   // calling process.exit() after tree-sitter parsing used to exit 127.
   it("exits 0 on a clean project after parsing scripts", (ctx) => {
-    if (!existsSync(cli)) ctx.skip();
+    requireBuilt(ctx, cli);
     const r = run("lint", resolve("test/fixtures/clean-project"));
     expect(r.stderr).not.toContain("Assertion failed");
     expect(r.status).toBe(0);
   });
 
   it("exits 1 when there are error findings", (ctx) => {
-    if (!existsSync(cli)) ctx.skip();
+    requireBuilt(ctx, cli);
     const r = run("lint", resolve("test/fixtures/lint-project"));
     expect(r.stderr).not.toContain("Assertion failed");
     expect(r.status).toBe(1);
   });
 
   it("exits 2 on a usage error", (ctx) => {
-    if (!existsSync(cli)) ctx.skip();
+    requireBuilt(ctx, cli);
     expect(run("bogus").status).toBe(2);
   });
 });
 
-describe("built CLI via symlink", () => {
+describe("built CLI via symlink", { timeout: 30_000 }, () => {
   const cli = resolve("dist/cli.js");
 
   it("runs the command when launched through a symlink", (ctx) => {
-    if (!existsSync(cli)) ctx.skip();
+    requireBuilt(ctx, cli);
     const link = join(dir, "gdcorrect.js");
     if (!trySymlink(cli, link)) ctx.skip();
     const r = spawnSync(process.execPath, [link, "validate-project", resolve("test/fixtures/clean-project")], {

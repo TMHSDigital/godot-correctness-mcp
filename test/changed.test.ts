@@ -10,7 +10,7 @@ afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
-it("preserves non-ASCII tracked and untracked paths within a project subdirectory", () => {
+it("preserves non-ASCII tracked and untracked paths within a project subdirectory", { timeout: 30_000 }, () => {
   const root = mkdtempSync(join(tmpdir(), "gdc-changed-"));
   roots.push(root);
   const git = (...args: string[]): void => {
@@ -32,7 +32,7 @@ it("preserves non-ASCII tracked and untracked paths within a project subdirector
   expect(changedSince(project, "HEAD").sort()).toEqual(["jogador_é.gd", "玩家.gd"].sort());
 });
 
-it.skipIf(process.platform === "win32")("preserves quoted, tabbed and newline paths", () => {
+it.skipIf(process.platform === "win32")("preserves quoted, tabbed and newline paths", { timeout: 30_000 }, () => {
   const root = mkdtempSync(join(tmpdir(), "gdc-changed-"));
   roots.push(root);
   const git = (...args: string[]): void => {
