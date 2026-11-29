@@ -1,10 +1,12 @@
+import { relative } from "node:path";
 import type { ResolvedConfig } from "../lint/config.js";
 import { resourceRefPattern, sectionsOfKind, type GodotFile, type GodotSection } from "../godot/text-format.js";
 import type { Finding } from "../lint/types.js";
 import { runMemo, tryReadSource } from "../project/files.js";
 import { availableVersions, loadSymbolDb } from "../symbols/db.js";
 import type { SymbolDb } from "../symbols/schema.js";
-import { isInsideRoot, resolveResPath } from "./paths.js";
+import { toPosix } from "../project/walk.js";
+import { extResourceScripts } from "./resolve.js";
 
 function finding(file: string, line: number, ruleId: string, message: string, suggestion: string): Finding {
   return { file, line, col: 1, ruleId, severity: "error", message, suggestion };
@@ -170,12 +172,8 @@ export function checkConnections(rel: string, file: GodotFile, root: string, cfg
   const db = newestDb();
   if (!db) return [];
   const nodes = nodeTree(file);
-  const extPaths = new Map<string, string>();
-  for (const s of sectionsOfKind(file, "ext_resource")) {
-    const id = s.attributes["id"]?.string ?? s.attributes["id"]?.raw;
-    const path = s.attributes["path"]?.string;
-    if (id && path) extPaths.set(id, path);
-  }
+  // Resolved like Godot (uid first), so a stale path with a valid uid still counts.
+  const extScripts = extResourceScripts(root, cfg, file);
 
   const out: Finding[] = [];
   for (const c of connections) {
@@ -184,10 +182,9 @@ export function checkConnections(rel: string, file: GodotFile, root: string, cfg
     if (to === undefined || !method) continue;
     const script = nodes.get(to)?.section.properties["script"];
     if (script?.kind !== "extResource" || !script.ref) continue;
-    const resPath = extPaths.get(script.ref);
-    const abs = resPath ? resolveResPath(root, resPath) : null;
-    const info = abs && isInsideRoot(root, abs) ? scriptInfo(root, cfg, abs) : null;
-    if (!info) continue; // missing scripts are reported elsewhere
+    const abs = extScripts.get(script.ref);
+    const info = abs ? scriptInfo(root, cfg, abs) : null;
+    if (!abs || !info) continue; // missing scripts are reported elsewhere
 
     const ext = info.ext;
     if (!ext) continue; // path-based or missing extends: chain unknown
@@ -197,7 +194,7 @@ export function checkConnections(rel: string, file: GodotFile, root: string, cfg
     out.push(
       finding(rel, c.line, "scene-connection-method-missing",
         `Connection "${c.attributes["signal"]?.string ?? "?"}" targets ${method}() on "${to}", ` +
-          `but ${resPath} (extends ${ext}) has no such method.`,
+          `but res://${toPosix(relative(root, abs))} (extends ${ext}) has no such method.`,
         "Rename the connection's method, or add the method to the target script."),
     );
   }

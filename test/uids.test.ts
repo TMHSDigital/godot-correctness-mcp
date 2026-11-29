@@ -153,3 +153,24 @@ describe("registry script resolution uses uids", () => {
     expect(validateRegistries(root).findings.map((f) => f.ruleId)).toEqual(["registry-script-missing"]);
   });
 });
+
+describe("node-path and connection checks resolve scripts by uid (#110)", () => {
+  it("still checks a scene whose script ext_resource has a stale path but a valid uid", async () => {
+    const { validateSceneFiles } = await import("../src/scenes/report.js");
+    const root = project("stale-script", {
+      "project.godot": "[application]\n",
+      "scripts/moved.gd": "extends Node\n\n@onready var x: Node = $Missing\n",
+      "scripts/moved.gd.uid": "uid://moved\n",
+      "main.tscn":
+        '[gd_scene format=3]\n\n[ext_resource type="Script" uid="uid://moved" path="res://old/place.gd" id="1"]\n\n' +
+        '[node name="Main" type="Node"]\nscript = ExtResource("1")\n\n[node name="B" type="Button" parent="."]\n\n' +
+        '[connection signal="pressed" from="B" to="." method="_on_gone"]\n',
+    });
+    const found = (await validateSceneFiles(root)).map((f) => `${f.file} ${f.ruleId}`);
+    expect(found).toEqual([
+      "main.tscn scene-ext-resource-path-stale",
+      "main.tscn scene-connection-method-missing",
+      "scripts/moved.gd scene-node-path-missing",
+    ]);
+  });
+});

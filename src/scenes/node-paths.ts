@@ -1,14 +1,16 @@
 import type { Node } from "web-tree-sitter";
 import { calleeName, findAll, text } from "../gdscript/ast.js";
 import { parseGDScript } from "../gdscript/parser.js";
-import { parseGodotFile, sectionsOfKind } from "../godot/text-format.js";
+import { relative } from "node:path";
+import { parseGodotFile } from "../godot/text-format.js";
 import { applyRuleConfig, loadConfig, type ResolvedConfig } from "../lint/config.js";
 import { applySuppressions } from "../lint/suppressions.js";
 import type { Finding } from "../lint/types.js";
 import { projectFiles, readSource, runMemo, scriptFiles } from "../project/files.js";
 import type { CheckScope } from "../project/narrow.js";
+import { toPosix } from "../project/walk.js";
 import { nodeTree, type SceneNode } from "./scene-graph.js";
-import { normalizeResPath } from "./uids.js";
+import { extResourceScripts } from "./resolve.js";
 
 /** A literal node path used by a script: `$A/B`, `$"A/B"`, or `get_node("A/B")`. */
 interface PathUse {
@@ -100,12 +102,9 @@ function scriptViews(root: string, cfg: ResolvedConfig): Map<string, SceneView[]
   const views = new Map<string, SceneView[]>();
   for (const { full, rel } of projectFiles(root, cfg, ".tscn")) {
     const file = parseGodotFile(readSource(root, cfg, full));
+    // Resolved like Godot (uid first), so a stale path with a valid uid still counts.
     const scripts = new Map<string, string>();
-    for (const s of sectionsOfKind(file, "ext_resource")) {
-      const id = s.attributes["id"]?.string ?? s.attributes["id"]?.raw;
-      const path = s.attributes["path"]?.string;
-      if (id && path?.endsWith(".gd")) scripts.set(id, normalizeResPath(path));
-    }
+    for (const [id, abs] of extResourceScripts(root, cfg, file)) scripts.set(id, `res://${toPosix(relative(root, abs))}`);
     const nodes = nodeTree(file);
     for (const node of nodes.values()) {
       const script = node.section.properties["script"];
