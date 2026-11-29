@@ -22,11 +22,14 @@ export async function lintSource(
   file: string,
   source: string,
   config: ResolvedConfig,
+  /** Called with the parsed tree before it is freed, so other checks can reuse the parse. */
+  onTree?: (root: Node) => void,
 ): Promise<Finding[]> {
   const tree = await parseGDScript(source);
   let findings: Finding[];
   try {
     findings = runRules(file, tree.rootNode, source, config);
+    onTree?.(tree.rootNode);
   } finally {
     // Trees live on the WASM heap and are not garbage collected; free them
     // explicitly or a long-lived server grows without bound.

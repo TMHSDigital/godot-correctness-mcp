@@ -1,3 +1,4 @@
+import type { Node } from "web-tree-sitter";
 import { readSource, scriptFiles } from "../project/files.js";
 import { compareText } from "../project/walk.js";
 import { loadConfig, type ResolvedConfig } from "./config.js";
@@ -25,6 +26,8 @@ export async function lintProject(
      * include/exclude). Undefined lints every included file.
      */
     only?: Iterable<string>;
+    /** Called with each parsed file's tree before it is freed (lets `report` reuse the parse). */
+    onTree?: (file: { full: string; rel: string; source: string }, tree: Node) => void;
   } = {},
 ): Promise<ProjectLintResult> {
   const cfg = config ?? loadConfig(root);
@@ -34,7 +37,8 @@ export async function lintProject(
   const findings: Finding[] = [];
   for (const { full, rel } of files) {
     const source = readSource(root, cfg, full);
-    findings.push(...(await lintSource(rel, source, cfg)));
+    const onTree = opts.onTree;
+    findings.push(...(await lintSource(rel, source, cfg, onTree && ((tree) => onTree({ full, rel, source }, tree)))));
   }
 
   findings.sort(compareFindings);

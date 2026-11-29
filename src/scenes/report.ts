@@ -1,7 +1,7 @@
 import { loadConfig, type ResolvedConfig } from "../lint/config.js";
 import { lintProject } from "../lint/project.js";
 import type { Finding } from "../lint/types.js";
-import { validateNodePaths } from "./node-paths.js";
+import { rememberPathUses, validateNodePaths } from "./node-paths.js";
 import {
   validateProjectConfig,
   validateRegistries,
@@ -43,10 +43,16 @@ export async function projectReport(
   config?: ResolvedConfig,
 ): Promise<ProjectReport> {
   const cfg = config ?? loadConfig(root);
+  // Lint first: it parses every script, and node-path validation reuses those
+  // trees instead of parsing the scripts a second time.
+  const lint = (
+    await lintProject(root, cfg, {
+      onTree: ({ full, source }, tree) => rememberPathUses(root, cfg, full, source, tree),
+    })
+  ).findings;
   const scenes = await validateSceneFiles(root, cfg);
   const project = validateProjectConfig(root, cfg);
   const reg = validateRegistries(root, cfg);
-  const lint = (await lintProject(root, cfg)).findings;
 
   const all = [...scenes, ...project, ...reg.findings, ...lint];
   const report: ProjectReport = {

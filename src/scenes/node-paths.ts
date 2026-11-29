@@ -1,11 +1,11 @@
 import type { Node } from "web-tree-sitter";
-import { calleeName, text, walk } from "../gdscript/ast.js";
+import { calleeName, findAll, text } from "../gdscript/ast.js";
 import { parseGDScript } from "../gdscript/parser.js";
 import { parseGodotFile, sectionsOfKind } from "../godot/text-format.js";
 import { applyRuleConfig, loadConfig, type ResolvedConfig } from "../lint/config.js";
 import { applySuppressions } from "../lint/suppressions.js";
 import type { Finding } from "../lint/types.js";
-import { projectFiles, readSource, scriptFiles } from "../project/files.js";
+import { projectFiles, readSource, runMemo, scriptFiles } from "../project/files.js";
 import { nodeTree, type SceneNode } from "./scene-graph.js";
 import { normalizeResPath } from "./uids.js";
 
@@ -32,8 +32,15 @@ function insideInnerClass(n: Node): boolean {
   return false;
 }
 
-/** Literal relative node paths in a script (absolute, `..`, and `%Unique` paths are skipped). */
-function pathUses(root: Node, source: string): PathUse[] {
+/** Scripts that may contain a literal node path (`$Name`, `$"A/B"`, `get_node(`). */
+const MAY_USE_PATHS = /\$["'A-Za-z_%]|get_node(?:_or_null)?\s*\(/;
+
+/**
+ * Literal relative node paths in a script (absolute, `..`, and `%Unique` paths
+ * are skipped). `root` must be a tree's root node: candidates come from the
+ * shared per-tree index rather than a full walk.
+ */
+export function pathUses(root: Node, source: string): PathUse[] {
   const out: PathUse[] = [];
   const add = (raw: string, n: Node): void => {
     const path = raw.replace(/^\.\//, "");
@@ -41,7 +48,11 @@ function pathUses(root: Node, source: string): PathUse[] {
     if (path.includes(":")) return; // property subpaths like "Sprite:modulate"
     out.push({ path, line: n.startPosition.row + 1, col: n.startPosition.column + 1 });
   };
-  for (const n of walk(root)) {
+  // Document (pre-order) order: by start, outer node first.
+  const candidates = [...findAll(root, "get_node"), ...findAll(root, "call")].sort(
+    (a, b) => a.startIndex - b.startIndex || b.endIndex - a.endIndex,
+  );
+  for (const n of candidates) {
     // Only the top-level class body is attached to the scene node; paths in an
     // inner class refer to that class instance's own children.
     if ((n.type === "get_node" || n.type === "call") && insideInnerClass(n)) continue;
@@ -54,6 +65,33 @@ function pathUses(root: Node, source: string): PathUse[] {
     }
   }
   return out;
+}
+
+/** Path uses per script for this run, filled by the lint pass in `report` so scripts are parsed once. */
+function pathUseCache(root: string, cfg: ResolvedConfig): Map<string, PathUse[]> {
+  return runMemo(root, cfg, "pathUses", () => new Map<string, PathUse[]>());
+}
+
+/** Record a script's path uses from a tree another pass already parsed. */
+export function rememberPathUses(root: string, cfg: ResolvedConfig, full: string, source: string, tree: Node): void {
+  pathUseCache(root, cfg).set(full, MAY_USE_PATHS.test(source) ? pathUses(tree, source) : []);
+}
+
+async function scriptPathUses(root: string, cfg: ResolvedConfig, full: string, source: string): Promise<PathUse[]> {
+  const cache = pathUseCache(root, cfg);
+  let uses = cache.get(full);
+  if (uses) return uses;
+  if (!MAY_USE_PATHS.test(source)) uses = [];
+  else {
+    const tree = await parseGDScript(source);
+    try {
+      uses = pathUses(tree.rootNode, source);
+    } finally {
+      tree.delete();
+    }
+  }
+  cache.set(full, uses);
+  return uses;
 }
 
 /** For every script, how each scene that attaches it sees that node's subtree. */
@@ -109,27 +147,22 @@ export async function validateNodePaths(root: string, config?: ResolvedConfig): 
     const sceneViews = views.get(`res://${rel}`);
     if (!sceneViews || sceneViews.some((v) => v.kind === "unknown")) continue;
     const source = readSource(root, cfg, full);
-    if (!source.includes("$") && !source.includes("get_node")) continue;
-    const tree = await parseGDScript(source);
     const fileFindings: Finding[] = [];
-    try {
-      for (const use of pathUses(tree.rootNode, source)) {
-        const results = sceneViews.map((v) => (v.kind === "known" ? resolve(v, use.path) : "unknown"));
-        if (!results.every((r) => r === "missing")) continue;
-        const scenes = sceneViews.map((v) => (v.kind === "known" ? v.scene : "?")).join(", ");
-        fileFindings.push({
-          file: rel,
-          line: use.line,
-          col: use.col,
-          ruleId: "scene-node-path-missing",
-          severity: "warning",
-          message: `Node path "${use.path}" does not exist under this script's node in ${scenes}.`,
-          suggestion: "Fix the path, rename the node, or (if the node is added at runtime) suppress with # gdcorrect-ignore[scene-node-path-missing].",
-        });
-      }
-    } finally {
-      tree.delete();
+    for (const use of await scriptPathUses(root, cfg, full, source)) {
+      const results = sceneViews.map((v) => (v.kind === "known" ? resolve(v, use.path) : "unknown"));
+      if (!results.every((r) => r === "missing")) continue;
+      const scenes = sceneViews.map((v) => (v.kind === "known" ? v.scene : "?")).join(", ");
+      fileFindings.push({
+        file: rel,
+        line: use.line,
+        col: use.col,
+        ruleId: "scene-node-path-missing",
+        severity: "warning",
+        message: `Node path "${use.path}" does not exist under this script's node in ${scenes}.`,
+        suggestion: "Fix the path, rename the node, or (if the node is added at runtime) suppress with # gdcorrect-ignore[scene-node-path-missing].",
+      });
     }
+    if (fileFindings.length === 0) continue;
     findings.push(...applySuppressions(rel, source, fileFindings, false));
   }
   return applyRuleConfig(findings, cfg);
