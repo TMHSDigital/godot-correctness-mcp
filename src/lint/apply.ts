@@ -37,7 +37,20 @@ export function planFixes(root: string, findings: Finding[]): PlannedFix[] {
   return plan;
 }
 
-/** Write planned fixes to disk. */
-export function writeFixes(plan: PlannedFix[]): void {
-  for (const p of plan) writeFileSync(p.full, p.after);
+/**
+ * Write planned fixes to disk. A file that cannot be written (read-only,
+ * locked) does not stop the others; it is returned in `failed`.
+ */
+export function writeFixes(plan: PlannedFix[]): { written: PlannedFix[]; failed: { file: string; error: string }[] } {
+  const written: PlannedFix[] = [];
+  const failed: { file: string; error: string }[] = [];
+  for (const p of plan) {
+    try {
+      writeFileSync(p.full, p.after);
+      written.push(p);
+    } catch (err) {
+      failed.push({ file: p.file, error: err instanceof Error ? err.message : String(err) });
+    }
+  }
+  return { written, failed };
 }

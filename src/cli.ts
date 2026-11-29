@@ -312,7 +312,8 @@ type RunResult = CommandResult & { cmd: CommandPayload };
 /**
  * `lint --fix`: apply the fixable findings not covered by the baseline (or,
  * with --dry-run, print them as a diff and stop), then re-lint the rewritten
- * files. Returns the updated result, or "dry-run" when nothing more runs.
+ * files. Returns the updated result (and whether any file could not be
+ * written), or "dry-run" when nothing more runs.
  */
 async function fixStep(
   root: string,
@@ -322,7 +323,7 @@ async function fixStep(
   dryRun: boolean,
   log: (s: string) => void,
   errOut: (s: string) => void,
-): Promise<RunResult | "dry-run"> {
+): Promise<{ res: RunResult; writeFailed: boolean } | "dry-run"> {
   // A baseline means "leave these alone": only fix findings it does not cover.
   const fixable = baselineFile ? applyBaseline(root, res.findings, baselineFile, only).newFindings : res.findings;
   const plan = planFixes(root, fixable);
@@ -332,17 +333,19 @@ async function fixStep(
     log(plan.map((p) => p.diff).join("").replace(/\n$/, ""));
     return "dry-run";
   }
-  writeFixes(plan);
-  errOut(`gdcorrect: applied ${applied} fix(es) in ${plan.length} file(s).`);
-  if (applied === 0) return res;
+  const { written, failed } = writeFixes(plan);
+  for (const f of failed) errOut(`gdcorrect: could not write ${f.file}: ${f.error}`);
+  const done = written.reduce((n, p) => n + p.applied, 0);
+  errOut(`gdcorrect: applied ${done} fix(es) in ${written.length} file(s).`);
+  if (written.length === 0) return { res, writeFailed: failed.length > 0 };
   // --fix is lint-only. Lint rules see one file at a time and the fixes only
   // edit the file they are in, so re-linting the rewritten files is enough.
-  const changed = new Set(plan.map((p) => p.file));
+  const changed = new Set(written.map((p) => p.file));
   const untouched = res.findings.filter((f) => !changed.has(f.file));
   const partial = await lintProject(root, undefined, { only: changed });
   const findings = [...untouched, ...partial.findings].sort(compareFindings);
   const lint = { ...(res.payload as ProjectLintResult), findings, ...severityCounts(findings) };
-  return commandResult(root, findings, { kind: "lint", payload: lint });
+  return { res: commandResult(root, findings, { kind: "lint", payload: lint }), writeFailed: failed.length > 0 };
 }
 
 /**
@@ -437,10 +440,12 @@ export async function runCli(
     }
     let res = await runCommand(command, root, cfg, scope);
     const baselineFile = baseline ? readBaseline(baseline) : undefined;
+    let writeFailed = false;
     if (parsed.fix) {
       const fixed = await fixStep(root, res, baselineFile, only, parsed.dryRun, log, errOut);
       if (fixed === "dry-run") return 0;
-      res = fixed;
+      res = fixed.res;
+      writeFailed = fixed.writeFailed;
     }
     if (writeTo) {
       const b = createBaseline(root, res.findings);
@@ -458,6 +463,7 @@ export async function runCli(
       );
     }
     log(render(res, format));
+    if (writeFailed) return 2;
     return fails(res.findings, failOn) ? 1 : 0;
   } catch (err) {
     errOut(`gdcorrect: ${err instanceof Error ? err.message : String(err)}`);

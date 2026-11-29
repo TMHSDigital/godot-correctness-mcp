@@ -26,6 +26,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Fixed
 
+- `gdcorrect lint --fix` no longer stops at the first file it cannot write (read-only or locked): it reports each such file, writes the rest, and exits 2. `apply_fixes` returns an error that lists the failed files and what was written (#111)
 - `scene-node-path-missing` and `scene-connection-method-missing` resolve a scene's scripts the way Godot does (uid first, then path), so a script `ext_resource` with a stale `path` but a valid `uid` is still checked (#110)
 - `project-input-action-undefined` no longer flags input-action calls that only appear inside a multi-line `"""` or `'''` string, such as a help text (#145)
 

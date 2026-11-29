@@ -207,3 +207,127 @@ describe("gdcorrect lint --fix --dry-run (#122)", () => {
     expect(await runCli(["lint", root, "--dry-run"], () => {}, () => {})).toBe(2);
   });
 });
+
+describe("applyFixes edge cases (#111)", () => {
+  const fx = (startLine: number, startCol: number, endLine: number, endCol: number, replacement: string) => ({
+    file: "x.gd", line: startLine, col: startCol, ruleId: "missing-onready", severity: "warning" as const,
+    message: "m", suggestion: "",
+    fix: { description: "d", edits: [{ startLine, startCol, endLine, endCol, replacement }] },
+  });
+
+  it("skips a fix that overlaps one already applied", () => {
+    const r = applyFixes("abcdef\n", [fx(1, 2, 1, 5, "X"), fx(1, 4, 1, 6, "Y")]);
+    expect(r).toMatchObject({ source: "aXef\n", applied: 1 });
+  });
+
+  it("applies identical zero-width insertions once", () => {
+    const r = applyFixes("var a\n", [fx(1, 1, 1, 1, "@onready "), fx(1, 1, 1, 1, "@onready ")]);
+    expect(r).toMatchObject({ source: "@onready var a\n", applied: 1 });
+  });
+
+  it("puts an insertion before a replacement that starts at the same offset", () => {
+    const r = applyFixes("abc\n", [fx(1, 2, 1, 2, "+"), fx(1, 2, 1, 3, "B")]);
+    expect(r).toMatchObject({ source: "a+Bc\n", applied: 2 });
+  });
+
+  it("applies adjacent replacements", () => {
+    const r = applyFixes("abc\n", [fx(1, 1, 1, 2, "A"), fx(1, 2, 1, 3, "B")]);
+    expect(r).toMatchObject({ source: "ABc\n", applied: 2 });
+  });
+
+  it("counts columns in UTF-16 units after non-ASCII text, and keeps a BOM", async () => {
+    const line = "var s = \"é😀\"; var t = 1";
+    const col = line.indexOf("1") + 1;
+    expect(applyFixes(`${line}\n`, [fx(1, col, 1, col + 1, "2")]).source).toBe(line.replace(/1$/, "2") + "\n");
+    const { fixed } = await roundTrip("﻿extends Node\n\nvar l: Label = $L\n");
+    expect(fixed).toBe("﻿extends Node\n\n@onready var l: Label = $L\n");
+  });
+});
+
+describe("gdcorrect lint --fix flag combinations (#111)", () => {
+  const fixable = "extends Node\n\nvar l: Label = $L\n";
+  const fixed = "extends Node\n\n@onready var l: Label = $L\n";
+  const run = async (...argv: string[]) => {
+    let out = "";
+    let err = "";
+    const code = await runCli(argv, (s) => (out += s), (s) => (err += s));
+    return { code, out, err };
+  };
+  const proj = (name: string, files: Record<string, string>): string => {
+    const root = join(tmp, name);
+    mkdirSync(root, { recursive: true });
+    for (const [rel, body] of Object.entries(files)) writeFileSync(join(root, rel), body);
+    return root;
+  };
+
+  it("a second --fix run applies nothing and leaves files unchanged", async () => {
+    const root = proj("fix-twice", { "a.gd": fixable });
+    expect((await run("lint", root, "--fix")).err).toContain("applied 1 fix(es) in 1 file(s)");
+    const again = await run("lint", root, "--fix");
+    expect(again.err).toContain("applied 0 fix(es) in 0 file(s)");
+    expect(readFileSync(join(root, "a.gd"), "utf-8")).toBe(fixed);
+  });
+
+  it("--fix --files rewrites only the named files", async () => {
+    const root = proj("fix-files", { "a.gd": fixable, "b.gd": fixable });
+    await run("lint", root, "--fix", "--files", "a.gd");
+    expect(readFileSync(join(root, "a.gd"), "utf-8")).toBe(fixed);
+    expect(readFileSync(join(root, "b.gd"), "utf-8")).toBe(fixable);
+  });
+
+  it("--fix --changed-since rewrites only changed files", async (ctx) => {
+    const { execFileSync } = await import("node:child_process");
+    const root = proj("fix-changed", { "a.gd": fixable, "b.gd": fixable });
+    const git = (...a: string[]) =>
+      execFileSync("git", ["-C", root, "-c", "commit.gpgsign=false", "-c", "user.name=t", "-c", "user.email=t@t", ...a], { stdio: "ignore" });
+    try {
+      git("init", "-q");
+      git("add", ".");
+      git("commit", "-q", "-m", "init");
+    } catch {
+      ctx.skip();
+    }
+    writeFileSync(join(root, "b.gd"), fixable + "\n");
+    await run("lint", root, "--fix", "--changed-since", "HEAD");
+    expect(readFileSync(join(root, "a.gd"), "utf-8")).toBe(fixable);
+    expect(readFileSync(join(root, "b.gd"), "utf-8")).toBe(fixed + "\n");
+  });
+
+  it("--fix --fail-on warning exits 0 when every warning was fixed", async () => {
+    const root = proj("fix-fail-on", { "a.gd": fixable });
+    expect((await run("lint", root, "--fix", "--fail-on", "warning")).code).toBe(0);
+  });
+
+  it("does not rewrite a suppressed fixable finding", async () => {
+    const src = "extends Node\n\nvar l: Label = $L  # gdcorrect-ignore[missing-onready]\n";
+    const root = proj("fix-suppressed", { "a.gd": src });
+    expect((await run("lint", root, "--fix")).err).toContain("applied 0 fix(es)");
+    expect(readFileSync(join(root, "a.gd"), "utf-8")).toBe(src);
+  });
+
+  it("reports a file it cannot write, still writes the others, and exits 2", async (ctx) => {
+    const { chmodSync } = await import("node:fs");
+    const root = proj("fix-readonly", { "a.gd": fixable, "b.gd": fixable });
+    chmodSync(join(root, "a.gd"), 0o444);
+    try {
+      if (process.getuid?.() === 0) ctx.skip(); // root ignores file modes
+      const r = await run("lint", root, "--fix");
+      expect(r.code).toBe(2);
+      expect(r.err).toMatch(/could not write a\.gd: /);
+      expect(r.err).toContain("applied 1 fix(es) in 1 file(s)");
+      expect(readFileSync(join(root, "a.gd"), "utf-8")).toBe(fixable);
+      expect(readFileSync(join(root, "b.gd"), "utf-8")).toBe(fixed);
+    } finally {
+      chmodSync(join(root, "a.gd"), 0o644);
+    }
+  });
+
+  it("pretty and sarif output describe the rewritten files", async () => {
+    const pretty = await run("lint", proj("fix-pretty", { "a.gd": fixable + "var u = 1\n" }), "--fix", "--format", "pretty");
+    expect(pretty.out).toContain("untyped-declaration");
+    expect(pretty.out).not.toContain("missing-onready");
+    const sarif = await run("lint", proj("fix-sarif", { "a.gd": fixable + "var u = 1\n" }), "--fix", "--format", "sarif");
+    const ids = JSON.parse(sarif.out).runs[0].results.map((r: { ruleId: string }) => r.ruleId);
+    expect(ids).toEqual(["untyped-declaration"]);
+  });
+});

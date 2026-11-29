@@ -7,7 +7,7 @@ import { loadConfig } from "../lint/config.js";
 import { lintProject } from "../lint/project.js";
 import { requireDir } from "../project/walk.js";
 import { NARROW_ARGS, narrowArgs } from "./narrowing.js";
-import { BASELINE_ARG, guard } from "./result.js";
+import { BASELINE_ARG, fail, guard } from "./result.js";
 
 /** Register apply_fixes: preview (default) or apply machine-applicable lint fixes. */
 export function registerFixTools(server: McpServer): void {
@@ -50,15 +50,20 @@ export function registerFixTools(server: McpServer): void {
         }
         const plan = planFixes(path, findings);
         const write = dryRun === false;
-        if (write) writeFixes(plan);
-        return {
+        const failed = write ? writeFixes(plan).failed : [];
+        const failedFiles = new Set(failed.map((f) => f.file));
+        const done = plan.filter((p) => !failedFiles.has(p.file));
+        const result = {
           root: path,
           dryRun: !write,
-          applied: plan.reduce((sum, p) => sum + p.applied, 0),
-          fileCount: plan.length,
-          files: plan.map((p) => ({ file: p.file, applied: p.applied, diff: p.diff })),
+          applied: done.reduce((sum, p) => sum + p.applied, 0),
+          fileCount: done.length,
+          files: done.map((p) => ({ file: p.file, applied: p.applied, diff: p.diff })),
+          ...(failed.length > 0 ? { failed } : {}),
           ...n.extra,
         };
+        // Partial writes are an error the client must notice, with what did get written.
+        return failed.length > 0 ? fail(`could not write ${failed.length} file(s): ${JSON.stringify(result)}`) : result;
       }),
   );
 }
