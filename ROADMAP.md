@@ -33,6 +33,14 @@
 - [x] Same JSON from the CLI and the MCP tools, with or without a baseline
 - [x] False-positive fixes in `delta-misuse`, `removed-api-usage`, node paths, and suppressions
 
+### v0.4.0 -- Scale and workflow (shipped)
+
+- [x] Godot 4.6 and 4.7 symbol databases
+- [x] Reusable GitHub Action with inline pull-request annotations
+- [x] `--files` / `--changed-since` for every check, in the CLI and the MCP tools
+- [x] Fix previews (`--fix --dry-run`) and the `apply_fixes` MCP tool
+- [x] Paged MCP responses, a config JSON Schema, and a faster `report`
+
 ### Next
 
 - [ ] `signal-callback-arity` lint rule (see BACKLOG.md)

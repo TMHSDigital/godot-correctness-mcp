@@ -184,7 +184,7 @@ or tool error.
 ### GitHub Actions
 
 ```yaml
-- run: npx -y -p @tmhs/godot-correctness-mcp@^0.3 gdcorrect lint . --format json
+- run: npx -y -p @tmhs/godot-correctness-mcp@^0.4 gdcorrect lint . --format json
 ```
 
 The step fails the job (exit 1) when a finding is at or above `--fail-on` (default

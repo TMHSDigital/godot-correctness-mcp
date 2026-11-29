@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-29
+
 ### Added
 
 - `lint_project`, `validate_scenes`, `validate_project_config`, `validate_registries` and `project_report` take `maxFindings` (default 500), `offset` and `summary`. A response whose findings all fit is unchanged; otherwise findings are cut to the requested window and a `page` object gives `total`, `truncated` and `nextOffset`, while severity counts stay complete. `summary: true` returns counts per rule, severity and file instead of findings. On large untyped projects these tools used to return tens of megabytes (#129)
@@ -18,7 +20,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ### Changed
 
 - MCP tool results are compact JSON instead of indented, roughly halving large responses (#129)
-
 - `stringly-nodepath` no longer offers an auto-fix: rewriting `get_node("A/B")` to `$A/B` keeps the same hard-coded path. Its suggestion now points to an exported `Node`/`NodePath` or a `%UniqueName` node (#109)
 - `gdcorrect lint --fix --baseline` leaves findings that are in the baseline alone and only fixes new ones (#109)
 - `report` and the scene, project and registry checks read each project file once per run: the uid index is built once and shared, and scripts, `project.godot` and registry resources go through the per-run cache. The process-wide script cache is gone, so a long-running MCP server no longer keeps scripts from earlier calls. On a 3000-script benchmark, file reads drop from 17,203 to 6,502 and `report` from about 10.2 s to 6.5 s (#126)
