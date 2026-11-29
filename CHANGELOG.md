@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `project-input-action-undefined` no longer flags input-action calls that only appear inside a multi-line `"""` or `'''` string, such as a help text (#145)
+
 ## [0.3.0] - 2026-11-29
 
 ### Added

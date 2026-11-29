@@ -318,6 +318,19 @@ describe("project-input-action-undefined", () => {
     ).toEqual(['10:68 Input action "nope" is not defined in project.godot [input].']);
   });
 
+  it("ignores action calls written inside multi-line strings (#145)", () => {
+    const root = project("input-actions-docstring", {
+      "project.godot": PROJECT,
+      "h.gd":
+        'extends Node\n\nconst HELP := """\nPress Input.is_action_pressed("jmp") to jump.\n"""\n' +
+        "const ALSO := '''Input.is_action_pressed(\"x1\")'''\n" +
+        'func f() -> void:\n\tvar s := """a""" + str(Input.is_action_pressed("real_typo"))\n',
+    });
+    expect(validateProjectConfig(root).map((f) => `${f.line}:${f.col} ${f.message}`)).toEqual([
+      '8:49 Input action "real_typo" is not defined in project.godot [input].',
+    ]);
+  });
+
   it("include scopes the script checks the same way as lint", async () => {
     const root = project("include-scope", {
       "godot-correctness.config.json": JSON.stringify({ include: ["src/**/*.gd"] }),

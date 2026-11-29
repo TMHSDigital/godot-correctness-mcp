@@ -1,4 +1,4 @@
-import { commentStart } from "../gdscript/comments.js";
+import { codeLines } from "../gdscript/comments.js";
 import { applySuppressions } from "../lint/suppressions.js";
 import type { Finding } from "../lint/types.js";
 import type { ResolvedConfig } from "../lint/config.js";
@@ -67,10 +67,8 @@ export function checkInputActionUsage(
   for (const { full, rel } of scriptFiles(root, cfg)) {
     const source = readSource(root, cfg, full);
     const fileFindings: Finding[] = [];
-    source.split(/\r?\n/).forEach((rawLine, i) => {
-      if (!rawLine.includes("action") && !rawLine.includes("get_axis") && !rawLine.includes("get_vector")) return;
-      const cut = commentStart(rawLine);
-      const code = cut === -1 ? rawLine : rawLine.slice(0, cut);
+    codeLines(source).forEach((code, i) => {
+      if (!code.includes("action") && !code.includes("get_axis") && !code.includes("get_vector")) return;
       for (const call of code.matchAll(ACTION_CALL_RE)) {
         const argsStart = call.index! + call[0].indexOf("(") + 1;
         // Only arguments that are entirely a string literal name an action;

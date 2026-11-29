@@ -1,5 +1,5 @@
 import type { Node } from "web-tree-sitter";
-import { commentStart } from "../gdscript/comments.js";
+import { codeLines } from "../gdscript/comments.js";
 import { parseGDScript } from "../gdscript/parser.js";
 import { compareText } from "../project/walk.js";
 import { hasInputActionCall } from "../scenes/input-actions.js";
@@ -59,9 +59,7 @@ const NODE_PATH_RE = /\$|\bget_node(?:_or_null)?\s*\(/;
  * silencing that check, which the lint pass cannot see.
  */
 function sceneCheckedLine(source: string, line: number): boolean {
-  const raw = source.split(/\r?\n/, line)[line - 1] ?? "";
-  const cut = commentStart(raw);
-  const code = cut === -1 ? raw : raw.slice(0, cut);
+  const code = codeLines(source)[line - 1] ?? "";
   return NODE_PATH_RE.test(code) || hasInputActionCall(code);
 }
 
