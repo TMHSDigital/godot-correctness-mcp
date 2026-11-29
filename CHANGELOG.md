@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ### Added
 
 - `lint_project`, `validate_scenes`, `validate_project_config`, `validate_registries` and `project_report` take `maxFindings` (default 500), `offset` and `summary`. A response whose findings all fit is unchanged; otherwise findings are cut to the requested window and a `page` object gives `total`, `truncated` and `nextOffset`, while severity counts stay complete. `summary: true` returns counts per rule, severity and file instead of findings. On large untyped projects these tools used to return tens of megabytes (#129)
+- `--files` and `--changed-since` work with every check command, not just `lint`, and the MCP project tools take matching `files` and `changedSince` arguments. Scene checks cover the given scenes plus every scene that attaches a given script; `project.godot` checks run only when it is given (input actions are still checked in the given scripts); registry checks cover the given `.tres` files. Ignored paths are reported on stderr (CLI) or in `ignoredFiles` (MCP), and a run where no given path is checked fails (#121)
 
 ### Changed
 

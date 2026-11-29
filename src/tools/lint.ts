@@ -8,6 +8,7 @@ import { lintProject } from "../lint/project.js";
 import { requireDir } from "../project/walk.js";
 import { payloadWithBaseline } from "../baseline-payload.js";
 import { effectiveRules } from "../lint/catalog.js";
+import { NARROW_ARGS, narrowArgs } from "./narrowing.js";
 import { PAGING_ARGS, pagePayload } from "./paging.js";
 import { guard } from "./result.js";
 import { BASELINE_ARG } from "./scenes.js";
@@ -59,15 +60,19 @@ export function registerLintTools(server: McpServer): void {
       inputSchema: {
         path: z.string().min(1).describe("Path to the Godot project root"),
         baseline: BASELINE_ARG,
+        ...NARROW_ARGS,
         ...PAGING_ARGS,
       },
       annotations: READ_ONLY,
     },
-    async ({ path, baseline, ...paging }) =>
+    async ({ path, baseline, files, changedSince, ...paging }) =>
       guard(async () => {
         requireDir(path);
-        const r = await lintProject(path);
-        return pagePayload("lint", payloadWithBaseline(path, { kind: "lint", payload: r }, r.findings, baseline), paging);
+        const cfg = loadConfig(path);
+        const n = narrowArgs(path, cfg, "lint", { files, changedSince });
+        const r = await lintProject(path, cfg, { only: n.scope?.lint });
+        const payload = payloadWithBaseline(path, { kind: "lint", payload: r }, r.findings, baseline, n.baselineScope);
+        return pagePayload("lint", { ...payload, ...n.extra }, paging);
       }),
   );
 

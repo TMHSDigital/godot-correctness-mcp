@@ -149,6 +149,19 @@
           "type": "string",
           "minLength": 1
         },
+        "files": {
+          "description": "Check only these files (absolute, or relative to the project root). Scene checks also cover scenes that attach a given script; project.godot checks run only when project.godot is listed.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "changedSince": {
+          "description": "Check only files changed since this git ref, plus uncommitted and untracked files.",
+          "type": "string",
+          "minLength": 1
+        },
         "maxFindings": {
           "description": "Maximum number of findings to return (default 500). Counts always cover every finding; when findings are cut, a 'page' object gives the total and the next offset.",
           "type": "integer",
@@ -203,6 +216,19 @@
           "type": "string",
           "minLength": 1
         },
+        "files": {
+          "description": "Check only these files (absolute, or relative to the project root). Scene checks also cover scenes that attach a given script; project.godot checks run only when project.godot is listed.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "changedSince": {
+          "description": "Check only files changed since this git ref, plus uncommitted and untracked files.",
+          "type": "string",
+          "minLength": 1
+        },
         "maxFindings": {
           "description": "Maximum number of findings to return (default 500). Counts always cover every finding; when findings are cut, a 'page' object gives the total and the next offset.",
           "type": "integer",
@@ -239,6 +265,19 @@
         },
         "baseline": {
           "description": "Optional gdcorrect baseline file (from 'gdcorrect <cmd> --write-baseline'); relative paths resolve against the project root. When set, only findings not in the baseline are returned, plus 'baselined' and 'staleBaselineEntries' counts.",
+          "type": "string",
+          "minLength": 1
+        },
+        "files": {
+          "description": "Check only these files (absolute, or relative to the project root). Scene checks also cover scenes that attach a given script; project.godot checks run only when project.godot is listed.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "changedSince": {
+          "description": "Check only files changed since this git ref, plus uncommitted and untracked files.",
           "type": "string",
           "minLength": 1
         },
@@ -281,6 +320,19 @@
           "type": "string",
           "minLength": 1
         },
+        "files": {
+          "description": "Check only these files (absolute, or relative to the project root). Scene checks also cover scenes that attach a given script; project.godot checks run only when project.godot is listed.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "changedSince": {
+          "description": "Check only files changed since this git ref, plus uncommitted and untracked files.",
+          "type": "string",
+          "minLength": 1
+        },
         "maxFindings": {
           "description": "Maximum number of findings to return (default 500). Counts always cover every finding; when findings are cut, a 'page' object gives the total and the next offset.",
           "type": "integer",
@@ -317,6 +369,19 @@
         },
         "baseline": {
           "description": "Optional gdcorrect baseline file (from 'gdcorrect <cmd> --write-baseline'); relative paths resolve against the project root. When set, only findings not in the baseline are returned, plus 'baselined' and 'staleBaselineEntries' counts.",
+          "type": "string",
+          "minLength": 1
+        },
+        "files": {
+          "description": "Check only these files (absolute, or relative to the project root). Scene checks also cover scenes that attach a given script; project.godot checks run only when project.godot is listed.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "changedSince": {
+          "description": "Check only files changed since this git ref, plus uncommitted and untracked files.",
           "type": "string",
           "minLength": 1
         },

@@ -290,10 +290,70 @@ describe("--files and --changed-since", () => {
     expect(files(found.out)).toEqual(["a.gd"]);
   });
 
-  it("is rejected for non-lint commands and with --write-baseline", async () => {
+  it("is rejected with --write-baseline", async () => {
     const root = project("files-reject", { "a.gd": "var a = 1\n" });
-    expect((await cli("report", root, "--files", "a.gd")).code).toBe(2);
     expect((await cli("lint", root, "--files", "a.gd", "--write-baseline", join(root, "b.json"))).code).toBe(2);
+  });
+
+  describe("narrowing the scene, project, registry and report commands (#121)", () => {
+    const scene = (script: string, extra = "") =>
+      `[gd_scene format=3]\n\n[ext_resource type="Script" path="res://${script}" id="1"]\n\n` +
+      `[node name="R" type="Node"]\nscript = ExtResource("1")\n${extra}`;
+    const files = {
+      "project.godot": '[application]\nrun/main_scene="res://gone.tscn"\n\n[input]\n\njump={\n"events": []\n}\n',
+      "godot-correctness.config.json": JSON.stringify({ registryDirs: ["reg"] }),
+      "a.gd": 'extends Node\n\n@onready var x: Node = $NoA\n\nfunc f() -> void:\n\tInput.is_action_pressed("typo_a")\n',
+      "b.gd": 'extends Node\n\n@onready var y: Node = $NoB\n\nfunc f() -> void:\n\tInput.is_action_pressed("typo_b")\n',
+      "a.tscn": scene("a.gd", 'v = ExtResource("missing_a")\n'),
+      "b.tscn": scene("b.gd", 'v = ExtResource("missing_b")\n'),
+      "reg/one.tres": '[gd_resource type="Resource" format=3]\n\n[resource]\nicon_path = "res://none1.png"\n',
+      "reg/two.tres": '[gd_resource type="Resource" format=3]\n\n[resource]\nicon_path = "res://none2.png"\n',
+    };
+    const where = (out: string, key = "findings") =>
+      (JSON.parse(out)[key] as { file: string; ruleId: string }[]).map((f) => `${f.file} ${f.ruleId}`);
+
+    it("validate-scenes checks a given scene, and the scenes attaching a given script", async () => {
+      const root = project("narrow-scenes", files);
+      expect(where((await cli("validate-scenes", root, "--files", "b.tscn")).out)).toEqual([
+        "b.tscn scene-missing-ext-resource-id",
+        "b.gd scene-node-path-missing",
+      ]);
+      expect(where((await cli("validate-scenes", root, "--files", "a.gd")).out)).toEqual([
+        "a.tscn scene-missing-ext-resource-id",
+        "a.gd scene-node-path-missing",
+      ]);
+    });
+
+    it("validate-project checks project.godot only when it is given", async () => {
+      const root = project("narrow-project", files);
+      expect(where((await cli("validate-project", root, "--files", "a.gd")).out)).toEqual([
+        "a.gd project-input-action-undefined",
+      ]);
+      expect(where((await cli("validate-project", root, "--files", "project.godot")).out)).toEqual([
+        "project.godot project-main-scene-missing",
+        "a.gd project-input-action-undefined",
+        "b.gd project-input-action-undefined",
+      ]);
+    });
+
+    it("validate-registries checks only the given registry files", async () => {
+      const root = project("narrow-registries", files);
+      const r = await cli("validate-registries", root, "--files", "reg/two.tres");
+      expect(where(r.out)).toEqual(["reg/two.tres registry-dangling-path"]);
+      expect(JSON.parse(r.out).entries.map((e: { file: string }) => e.file)).toEqual(["reg/two.tres"]);
+    });
+
+    it("report narrows every category, and rejects files no check covers", async () => {
+      const root = project("narrow-report", files);
+      const out = JSON.parse((await cli("report", root, "--files", "b.gd")).out);
+      expect([...out.scenes, ...out.project, ...out.registries, ...out.lint].map((f: { file: string }) => f.file).sort()).toEqual([
+        "b.gd", "b.gd", "b.tscn",
+      ]);
+      const r = await cli("validate-registries", root, "--files", "a.gd");
+      expect(r.code).toBe(2);
+      expect(r.err).toContain("ignoring --files 'a.gd': not a file this command checks.");
+      expect(r.err).toContain("none of the --files paths match a file this command checks.");
+    });
   });
 
   it("--changed-since lints committed, uncommitted and untracked changes since a ref", async () => {

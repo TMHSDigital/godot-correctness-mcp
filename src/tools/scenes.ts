@@ -2,8 +2,10 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { projectReport, reportFindings, validateSceneFiles } from "../scenes/report.js";
 import { validateProjectConfig, validateRegistries } from "../scenes/validate.js";
+import { loadConfig } from "../lint/config.js";
 import { requireDir } from "../project/walk.js";
 import { findingsPayload, payloadWithBaseline, registriesPayload } from "../baseline-payload.js";
+import { NARROW_ARGS, narrowArgs } from "./narrowing.js";
 import { PAGING_ARGS, pagePayload } from "./paging.js";
 import { guard } from "./result.js";
 
@@ -20,6 +22,7 @@ export const BASELINE_ARG = z
 const ROOT_ARG = {
   path: z.string().min(1).describe("Path to the Godot project root"),
   baseline: BASELINE_ARG,
+  ...NARROW_ARGS,
   ...PAGING_ARGS,
 };
 
@@ -38,11 +41,14 @@ export function registerSceneTools(server: McpServer): void {
       inputSchema: ROOT_ARG,
       annotations: READ_ONLY,
     },
-    async ({ path, baseline, ...paging }) =>
+    async ({ path, baseline, files, changedSince, ...paging }) =>
       guard(async () => {
         requireDir(path);
-        const findings = await validateSceneFiles(path);
-        return pagePayload("findings", payloadWithBaseline(path, findingsPayload(path, findings), findings, baseline), paging);
+        const cfg = loadConfig(path);
+        const n = narrowArgs(path, cfg, "scenes", { files, changedSince });
+        const findings = await validateSceneFiles(path, cfg, n.scope);
+        const payload = payloadWithBaseline(path, findingsPayload(path, findings), findings, baseline, n.baselineScope);
+        return pagePayload("findings", { ...payload, ...n.extra }, paging);
       }),
   );
 
@@ -55,11 +61,14 @@ export function registerSceneTools(server: McpServer): void {
       inputSchema: ROOT_ARG,
       annotations: READ_ONLY,
     },
-    async ({ path, baseline, ...paging }) =>
+    async ({ path, baseline, files, changedSince, ...paging }) =>
       guard(() => {
         requireDir(path);
-        const findings = validateProjectConfig(path);
-        return pagePayload("findings", payloadWithBaseline(path, findingsPayload(path, findings), findings, baseline), paging);
+        const cfg = loadConfig(path);
+        const n = narrowArgs(path, cfg, "project", { files, changedSince });
+        const findings = validateProjectConfig(path, cfg, n.scope);
+        const payload = payloadWithBaseline(path, findingsPayload(path, findings), findings, baseline, n.baselineScope);
+        return pagePayload("findings", { ...payload, ...n.extra }, paging);
       }),
   );
 
@@ -73,11 +82,14 @@ export function registerSceneTools(server: McpServer): void {
       inputSchema: ROOT_ARG,
       annotations: READ_ONLY,
     },
-    async ({ path, baseline, ...paging }) =>
+    async ({ path, baseline, files, changedSince, ...paging }) =>
       guard(() => {
         requireDir(path);
-        const r = validateRegistries(path);
-        return pagePayload("registries", payloadWithBaseline(path, registriesPayload(path, r), r.findings, baseline), paging);
+        const cfg = loadConfig(path);
+        const n = narrowArgs(path, cfg, "registries", { files, changedSince });
+        const r = validateRegistries(path, cfg, n.scope);
+        const payload = payloadWithBaseline(path, registriesPayload(path, r), r.findings, baseline, n.baselineScope);
+        return pagePayload("registries", { ...payload, ...n.extra }, paging);
       }),
   );
 
@@ -92,11 +104,14 @@ export function registerSceneTools(server: McpServer): void {
       inputSchema: ROOT_ARG,
       annotations: READ_ONLY,
     },
-    async ({ path, baseline, ...paging }) =>
+    async ({ path, baseline, files, changedSince, ...paging }) =>
       guard(async () => {
         requireDir(path);
-        const r = await projectReport(path);
-        return pagePayload("report", payloadWithBaseline(path, { kind: "report", payload: r }, reportFindings(r), baseline), paging);
+        const cfg = loadConfig(path);
+        const n = narrowArgs(path, cfg, "report", { files, changedSince });
+        const r = await projectReport(path, cfg, n.scope);
+        const payload = payloadWithBaseline(path, { kind: "report", payload: r }, reportFindings(r), baseline, n.baselineScope);
+        return pagePayload("report", { ...payload, ...n.extra }, paging);
       }),
   );
 }

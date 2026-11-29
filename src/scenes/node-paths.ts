@@ -6,6 +6,7 @@ import { applyRuleConfig, loadConfig, type ResolvedConfig } from "../lint/config
 import { applySuppressions } from "../lint/suppressions.js";
 import type { Finding } from "../lint/types.js";
 import { projectFiles, readSource, runMemo, scriptFiles } from "../project/files.js";
+import type { CheckScope } from "../project/narrow.js";
 import { nodeTree, type SceneNode } from "./scene-graph.js";
 import { normalizeResPath } from "./uids.js";
 
@@ -137,13 +138,14 @@ function resolve(view: Extract<SceneView, { kind: "known" }>, rel: string): "fou
  * when every attaching scene is fully known (no instanced/inherited subtrees on
  * the path), so runtime-added and instanced children are never guessed at.
  */
-export async function validateNodePaths(root: string, config?: ResolvedConfig): Promise<Finding[]> {
+export async function validateNodePaths(root: string, config?: ResolvedConfig, scope?: CheckScope): Promise<Finding[]> {
   const cfg = config ?? loadConfig(root);
   const views = scriptViews(root, cfg);
   if (views.size === 0) return [];
 
   const findings: Finding[] = [];
   for (const { full, rel } of scriptFiles(root, cfg)) {
+    if (scope && !scope.nodePathScripts.has(rel)) continue;
     const sceneViews = views.get(`res://${rel}`);
     if (!sceneViews || sceneViews.some((v) => v.kind === "unknown")) continue;
     const source = readSource(root, cfg, full);

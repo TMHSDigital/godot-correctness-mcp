@@ -1,6 +1,7 @@
 import { loadConfig, type ResolvedConfig } from "../lint/config.js";
 import { lintProject } from "../lint/project.js";
 import type { Finding } from "../lint/types.js";
+import type { CheckScope } from "../project/narrow.js";
 import { rememberPathUses, validateNodePaths } from "./node-paths.js";
 import {
   validateProjectConfig,
@@ -27,9 +28,9 @@ export interface ProjectReport {
  * structure plus node-path literals in attached scripts. The CLI, the MCP tool
  * and the report all call this, so a new scene check is wired in one place.
  */
-export async function validateSceneFiles(root: string, config?: ResolvedConfig): Promise<Finding[]> {
+export async function validateSceneFiles(root: string, config?: ResolvedConfig, scope?: CheckScope): Promise<Finding[]> {
   const cfg = config ?? loadConfig(root);
-  return [...validateScenes(root, cfg), ...(await validateNodePaths(root, cfg))];
+  return [...validateScenes(root, cfg, scope), ...(await validateNodePaths(root, cfg, scope))];
 }
 
 /** Every finding in a report, across all categories. */
@@ -41,18 +42,21 @@ export function reportFindings(r: ProjectReport): Finding[] {
 export async function projectReport(
   root: string,
   config?: ResolvedConfig,
+  /** Narrowed run: only the files this scope covers are checked. */
+  scope?: CheckScope,
 ): Promise<ProjectReport> {
   const cfg = config ?? loadConfig(root);
   // Lint first: it parses every script, and node-path validation reuses those
   // trees instead of parsing the scripts a second time.
   const lint = (
     await lintProject(root, cfg, {
+      only: scope?.lint,
       onTree: ({ full, source }, tree) => rememberPathUses(root, cfg, full, source, tree),
     })
   ).findings;
-  const scenes = await validateSceneFiles(root, cfg);
-  const project = validateProjectConfig(root, cfg);
-  const reg = validateRegistries(root, cfg);
+  const scenes = await validateSceneFiles(root, cfg, scope);
+  const project = validateProjectConfig(root, cfg, scope);
+  const reg = validateRegistries(root, cfg, scope);
 
   const all = [...scenes, ...project, ...reg.findings, ...lint];
   const report: ProjectReport = {

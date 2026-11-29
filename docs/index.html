@@ -283,8 +283,8 @@ gdcorrect lint . --files player.gd,enemy.gd</code></pre></div>
             <tr><td class="id">--baseline &lt;file&gt;</td><td>Report only findings that are not in the baseline.</td></tr>
             <tr><td class="id">--write-baseline &lt;file&gt;</td><td>Record the current findings as the baseline and exit 0.</td></tr>
             <tr><td class="id">--fix</td><td><code>lint</code> only: apply machine-applicable fixes in place, then report what remains.</td></tr>
-            <tr><td class="id">--files a.gd,b.gd</td><td><code>lint</code> only: check just these files.</td></tr>
-            <tr><td class="id">--changed-since &lt;git-ref&gt;</td><td><code>lint</code> only: check files changed since the ref, plus uncommitted and untracked ones.</td></tr>
+            <tr><td class="id">--files a.gd,b.tscn</td><td>Check just these files. Scene checks also cover scenes that attach a given script.</td></tr>
+            <tr><td class="id">--changed-since &lt;git-ref&gt;</td><td>Check files changed since the ref, plus uncommitted and untracked ones (any command).</td></tr>
           </tbody>
         </table></div>
         <h3>Exit codes</h3>

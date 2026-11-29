@@ -9,8 +9,7 @@ import { effectiveRules } from "./lint/catalog.js";
 import { loadConfig, type ResolvedConfig } from "./lint/config.js";
 import { compareFindings, lintProject, severityCounts, type ProjectLintResult } from "./lint/project.js";
 import type { Finding } from "./lint/types.js";
-import { changedSince, resolveProjectPaths } from "./project/changed.js";
-import { scriptFiles } from "./project/files.js";
+import { checkedFiles, narrowScope, noMatchMessage, type CheckScope, type NarrowCommand } from "./project/narrow.js";
 import { requireDir } from "./project/walk.js";
 import { toGithubAnnotations } from "./github-annotations.js";
 import { toSarif } from "./sarif.js";
@@ -44,27 +43,40 @@ const COMMANDS = new Set([
   "report",
 ]);
 
-async function runCommand(command: string, root: string, only?: string[]): Promise<CommandResult & { cmd: CommandPayload }> {
-  requireDir(root);
+/** The narrowing rules each command uses for --files / --changed-since. */
+const NARROW_COMMAND: Record<string, NarrowCommand> = {
+  lint: "lint",
+  "validate-scenes": "scenes",
+  "validate-project": "project",
+  "validate-registries": "registries",
+  report: "report",
+};
+
+async function runCommand(
+  command: string,
+  root: string,
+  cfg: ResolvedConfig,
+  scope?: CheckScope,
+): Promise<CommandResult & { cmd: CommandPayload }> {
   switch (command) {
     case "lint": {
-      const r = await lintProject(root, undefined, { only });
+      const r = await lintProject(root, cfg, { only: scope?.lint });
       return commandResult(root, r.findings, { kind: "lint", payload: r });
     }
     case "validate-scenes": {
-      const findings = await validateSceneFiles(root);
+      const findings = await validateSceneFiles(root, cfg, scope);
       return commandResult(root, findings, findingsPayload(root, findings));
     }
     case "validate-project": {
-      const findings = validateProjectConfig(root);
+      const findings = validateProjectConfig(root, cfg, scope);
       return commandResult(root, findings, findingsPayload(root, findings));
     }
     case "validate-registries": {
-      const r = validateRegistries(root);
+      const r = validateRegistries(root, cfg, scope);
       return commandResult(root, r.findings, registriesPayload(root, r));
     }
     case "report": {
-      const r = await projectReport(root);
+      const r = await projectReport(root, cfg, scope);
       return commandResult(root, reportFindings(r), { kind: "report", payload: r });
     }
     default:
@@ -206,11 +218,12 @@ Options:
       --write-baseline <file>       Record current findings as the baseline, exit 0
       --fail-on <${FAIL_ON.join("|")}>
                                     Lowest severity that fails the run (default: error)
-      --files <a.gd,b.gd>           lint only: check just these files (repeatable);
-                                    paths resolve against the current directory
-                                    or the project root
-      --changed-since <git-ref>     lint only: check files changed since the ref,
-                                    plus uncommitted and untracked files
+      --files <a.gd,b.tscn>         check just these files (repeatable); paths
+                                    resolve against the current directory or the
+                                    project root. Scene checks also cover scenes
+                                    that attach a given script
+      --changed-since <git-ref>     check files changed since the ref, plus
+                                    uncommitted and untracked files
       --fix                         lint only: apply machine-applicable fixes in place
                                     (findings in --baseline are left alone)
   -h, --help                        Show this help
@@ -362,40 +375,27 @@ export async function runCli(
     return 2;
   }
   const narrowed = parsed.files.length > 0 || parsed.changedSince !== undefined;
-  if (narrowed && command !== "lint") {
-    // Scene and project checks span files, so a partial run would be misleading.
-    errOut("gdcorrect: --files and --changed-since only apply to the lint command.");
-    return 2;
-  }
   if (narrowed && writeTo) {
     errOut("gdcorrect: --write-baseline records the whole project; drop --files/--changed-since.");
     return 2;
   }
   try {
-    let only: string[] | undefined;
-    if (narrowed) {
-      if (parsed.files.length > 0) {
-        const resolved = resolveProjectPaths(root, parsed.files);
-        for (const d of resolved.dropped) errOut(`gdcorrect: ignoring --files '${d.path}': ${d.reason}.`);
-        const included = new Set(scriptFiles(root, loadConfig(root)).map((f) => f.rel));
-        for (const k of resolved.kept) {
-          if (included.has(k.rel)) continue;
-          const why = k.rel.endsWith(".gd") ? "excluded by the include/exclude config" : "not a .gd script";
-          errOut(`gdcorrect: ignoring --files '${k.path}': ${why}.`);
-        }
-        const matched = resolved.kept.filter((k) => included.has(k.rel));
-        // With --changed-since the changed files can still give the run something to lint.
-        if (matched.length === 0 && parsed.changedSince === undefined) {
-          errOut("gdcorrect: none of the --files paths match an included script.");
-          return 2;
-        }
-        only = matched.map((k) => k.rel);
-      } else {
-        only = [];
+    requireDir(root);
+    const cfg = loadConfig(root);
+    const narrowCommand = NARROW_COMMAND[command]!;
+    let scope: CheckScope | undefined;
+    let only: Set<string> | undefined;
+    const n = narrowScope(root, cfg, narrowCommand, { files: parsed.files, changedSince: parsed.changedSince });
+    if (n) {
+      for (const i of n.ignored) errOut(`gdcorrect: ignoring --files '${i.path}': ${i.reason}.`);
+      if (!n.scope) {
+        errOut(`gdcorrect: ${noMatchMessage(narrowCommand, "--files")}`);
+        return 2;
       }
-      if (parsed.changedSince !== undefined) only.push(...changedSince(root, parsed.changedSince));
+      scope = n.scope;
+      only = checkedFiles(root, cfg, scope, narrowCommand);
     }
-    let res = await runCommand(command, root, only);
+    let res = await runCommand(command, root, cfg, scope);
     const baselineFile = baseline ? readBaseline(baseline) : undefined;
     if (parsed.fix) {
       // A baseline means "leave these alone": only fix findings it does not cover.

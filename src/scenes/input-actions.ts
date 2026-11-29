@@ -62,9 +62,12 @@ export function checkInputActionUsage(
   root: string,
   definedActions: Set<string>,
   cfg: ResolvedConfig,
+  /** Limit the check to these root-relative scripts (a narrowed run). */
+  only?: Set<string>,
 ): Finding[] {
   const findings: Finding[] = [];
   for (const { full, rel } of scriptFiles(root, cfg)) {
+    if (only && !only.has(rel)) continue;
     const source = readSource(root, cfg, full);
     const fileFindings: Finding[] = [];
     codeLines(source).forEach((code, i) => {

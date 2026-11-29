@@ -11,6 +11,7 @@ import {
 import { applyRuleConfig, CONFIG_FILENAME, loadConfig, type ResolvedConfig } from "../lint/config.js";
 import type { Finding, Severity } from "../lint/types.js";
 import { projectFiles, readSource, runMemo, tryReadSource } from "../project/files.js";
+import type { CheckScope } from "../project/narrow.js";
 import { walkProject } from "../project/walk.js";
 import { checkInputActionUsage } from "./input-actions.js";
 import { existsInProject, isInsideRoot, looksLikeResourcePath, resolveResPath } from "./paths.js";
@@ -180,12 +181,13 @@ function checkExtResource(
  * declared, no duplicate ids, node parents exist, and [connection] targets
  * have the named method.
  */
-export function validateScenes(root: string, config?: ResolvedConfig): Finding[] {
+export function validateScenes(root: string, config?: ResolvedConfig, scope?: CheckScope): Finding[] {
   const cfg = config ?? loadConfig(root);
   const findings: Finding[] = [];
   const uids = lazyUidIndex(root, cfg);
 
   for (const { full, rel } of projectFiles(root, cfg, ".tscn")) {
+    if (scope && !scope.scenes.has(rel)) continue;
     const file = parseGodotFile(readSource(root, cfg, full));
     const { byId, duplicates } = extResourceIndex(file);
 
@@ -224,10 +226,13 @@ export function validateScenes(root: string, config?: ResolvedConfig): Finding[]
 }
 
 /** validate_project_config: main scene, autoloads, input map, and input action usage. */
-export function validateProjectConfig(root: string, config?: ResolvedConfig): Finding[] {
+export function validateProjectConfig(root: string, config?: ResolvedConfig, scope?: CheckScope): Finding[] {
   const cfg = config ?? loadConfig(root);
   const projectPath = join(root, "project.godot");
+  // Narrowed without project.godot: only changed scripts' input actions are checked.
+  const projectChecks = !scope || scope.projectConfig;
   if (!existsSync(projectPath)) {
+    if (!projectChecks) return [];
     return applyRuleConfig([finding("project.godot", 1, "project-missing", "error",
       "No project.godot found at the project root.", "Point the tool at a Godot project root.")], cfg);
   }
@@ -239,7 +244,7 @@ export function validateProjectConfig(root: string, config?: ResolvedConfig): Fi
   const mainScene = app?.properties["run/main_scene"];
   const uids = lazyUidIndex(root, cfg);
 
-  if (mainScene?.kind === "string" && mainScene.string) {
+  if (projectChecks && mainScene?.kind === "string" && mainScene.string) {
     const { status } = resolvePathOrUid(root, mainScene.string, uids);
     if (status === "missing") {
       findings.push(finding(rel, mainScene.line, "project-main-scene-missing", "error",
@@ -252,7 +257,7 @@ export function validateProjectConfig(root: string, config?: ResolvedConfig): Fi
   }
 
   const autoload = file.sections.find((s) => s.kind === "autoload");
-  if (autoload) {
+  if (projectChecks && autoload) {
     for (const [name, v] of Object.entries(autoload.properties)) {
       if (v.kind !== "string" || !v.string) continue;
       const p = v.string.replace(/^\*/, ""); // leading * marks an enabled singleton
@@ -275,9 +280,10 @@ export function validateProjectConfig(root: string, config?: ResolvedConfig): Fi
       root,
       new Set(Object.keys(input?.properties ?? {})),
       cfg,
+      scope && scope.actionScripts !== "all" ? scope.actionScripts : undefined,
     ),
   );
-  if (input) {
+  if (projectChecks && input) {
     for (const [name, v] of Object.entries(input.properties)) {
       if (!v.raw.trimStart().startsWith("{")) {
         findings.push(finding(rel, v.line, "project-input-malformed", "warning",
@@ -306,7 +312,7 @@ export interface RegistryResult {
 }
 
 /** validate_registries: parse, script resolution + class_name, dangling paths. */
-export function validateRegistries(root: string, config?: ResolvedConfig): RegistryResult {
+export function validateRegistries(root: string, config?: ResolvedConfig, scope?: CheckScope): RegistryResult {
   const cfg = config ?? loadConfig(root);
   const exclude = picomatch(cfg.exclude, { dot: true });
   const findings: Finding[] = [];
@@ -317,18 +323,20 @@ export function validateRegistries(root: string, config?: ResolvedConfig): Regis
     const dirRel = configured.replace(/^res:\/\//, "");
     const dirAbs = join(root, dirRel);
     if (!isInsideRoot(root, dirAbs)) {
-      findings.push(finding(CONFIG_FILENAME, 1, "registry-dir-missing", "error",
+      // A narrowed run reports only on the registries it was given.
+      if (!scope) findings.push(finding(CONFIG_FILENAME, 1, "registry-dir-missing", "error",
         `registryDirs entry "${configured}" is outside the project root and was not scanned.`,
         "Use a directory relative to the project root (res:// is also accepted)."));
       continue;
     }
     if (!existsSync(dirAbs) || !statSync(dirAbs).isDirectory()) {
-      findings.push(finding(CONFIG_FILENAME, 1, "registry-dir-missing", "error",
+      if (!scope) findings.push(finding(CONFIG_FILENAME, 1, "registry-dir-missing", "error",
         `registryDirs entry "${configured}" does not exist, so no registries were validated there.`,
         "Fix the directory name in godot-correctness.config.json."));
       continue;
     }
     for (const { full, rel } of walkProject(root, { exts: [".tres"], exclude }, dirAbs)) {
+      if (scope && !scope.registries.has(rel)) continue;
       const file = parseGodotFile(readSource(root, cfg, full));
 
       if (!file.header || file.header.kind !== "gd_resource") {

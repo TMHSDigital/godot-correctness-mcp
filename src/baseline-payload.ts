@@ -77,8 +77,10 @@ export function payloadWithBaseline(
   p: CommandPayload,
   findings: Finding[],
   baselinePath?: string,
+  /** Narrowed runs: only entries for these files can be stale. */
+  scope?: Iterable<string>,
 ): Record<string, unknown> {
   if (!baselinePath) return p.payload as unknown as Record<string, unknown>;
   const path = isAbsolute(baselinePath) ? baselinePath : join(root, baselinePath);
-  return applyBaselineToPayload(root, p, findings, readBaseline(path)).payload;
+  return applyBaselineToPayload(root, p, findings, readBaseline(path), scope).payload;
 }

@@ -294,3 +294,41 @@ describe("bounded tool responses (#129)", () => {
     });
   });
 });
+
+describe("narrowing the project tools with files (#121)", () => {
+  const root = join(tmp, "narrow-tools");
+  beforeAll(() => {
+    mkdirSync(root, { recursive: true });
+    writeFileSync(join(root, "project.godot"), '[application]\nrun/main_scene="res://gone.tscn"\n');
+    writeFileSync(join(root, "a.gd"), "var a = 1\n");
+    writeFileSync(join(root, "b.gd"), "extends Node\n\n@onready var n: Node = $Nope\n");
+    writeFileSync(
+      join(root, "b.tscn"),
+      '[gd_scene format=3]\n\n[ext_resource type="Script" path="res://b.gd" id="1"]\n\n[node name="R" type="Node"]\nscript = ExtResource("1")\n',
+    );
+  });
+
+  it("lint_project lints only the given files and lists ignored ones", async () => {
+    const r = (await call("lint_project", { path: root, files: ["a.gd", "b.tscn", "nope.gd"] })).body;
+    expect(r.findings.map((f: { file: string }) => f.file)).toEqual(["a.gd"]);
+    expect(r.ignoredFiles).toEqual([
+      { path: "nope.gd", reason: "does not exist" },
+      { path: "b.tscn", reason: "not a .gd script" },
+    ]);
+  });
+
+  it("validate_scenes covers the scenes attaching a given script; project_report skips project.godot", async () => {
+    const scenes = (await call("validate_scenes", { path: root, files: ["b.gd"] })).body;
+    expect(scenes.findings.map((f: { ruleId: string }) => f.ruleId)).toEqual(["scene-node-path-missing"]);
+    const report = (await call("project_report", { path: root, files: ["a.gd"] })).body;
+    expect(report.project).toEqual([]);
+    expect(report.scenes).toEqual([]);
+    expect(report.lint.map((f: { file: string }) => f.file)).toEqual(["a.gd"]);
+  });
+
+  it("errors when no given file is checked by the tool", async () => {
+    const r = await call("validate_registries", { path: root, files: ["a.gd"] });
+    expect(r.isError).toBe(true);
+    expect(r.body.error).toContain("none of the 'files' paths match a file this command checks");
+  });
+});
