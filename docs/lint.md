@@ -83,8 +83,11 @@ the nearest ancestor directory that contains `godot-correctness.config.json` or
 
 By default the target is read from `project.godot`: the version in
 `[application] config/features=PackedStringArray("4.5", ...)`, mapped to the
-newest pinned symbol database that is not newer than it (a 4.6 project is checked
-against 4.5). `lint` output reports it as `godotVersion`. The source version
+newest pinned symbol database that is not newer than it (a 4.8 project is checked
+against 4.7). `lint` output reports the declared version as `godotVersion`, the
+data version used as `apiVersion`, and, when they differ, an `apiVersionNote`
+(also printed by `--format pretty`). A project on another major version (5.x)
+skips the rule. The source version
 defaults to the pinned version before the target, so a project on the oldest
 pinned version (4.4) gets no findings. To choose the versions yourself (for
 example before upgrading):
@@ -93,7 +96,7 @@ example before upgrading):
 { "rules": { "removed-api-usage": { "options": { "targetVersion": "4.5" } } } }
 ```
 
-Options: `targetVersion` (one of the pinned versions: `4.4`, `4.5`) and
+Options: `targetVersion` (one of the pinned versions: `4.4`, `4.5`, `4.6`, `4.7`) and
 `fromVersion` (another pinned version; it may be newer than the target to check
 a downgrade). Any other value is a config error (exit 2). Projects with no
 version in `config/features` and no `targetVersion` skip the rule; disable it

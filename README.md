@@ -20,7 +20,7 @@ never touches the network at runtime.
    `connect-without-disconnect`, `float-grid-equality`, plus the
    `removed-api-usage` check against the Godot version your project declares. See [docs/lint.md](docs/lint.md).
 2. **Cross-version API lookup & diff** — query classes/methods/properties/signals
-   and diff the API between Godot **4.4** and **4.5**, from committed offline
+   and diff the API across Godot **4.4**, **4.5**, **4.6**, and **4.7**, from committed offline
    symbol databases. See [docs/symbol-db.md](docs/symbol-db.md).
 3. **Scene / resource / registry analysis** — validate `.tscn`, `.tres`, and
    `project.godot`, including deep validation of data-driven `.tres` registries
@@ -31,7 +31,9 @@ never touches the network at runtime.
 - **No live bridge.** It does not connect to a running editor or game.
 - **No editor plugin.** Nothing to install inside Godot.
 - **No C#.** GDScript only.
-- **Nothing older than Godot 4.4.** Symbol data is pinned to 4.4 and 4.5.
+- **Nothing older than Godot 4.4.** Symbol data is pinned to 4.4 through 4.7. A project that
+  declares a newer 4.x version is checked against the newest data, and `lint` output says so
+  (`apiVersion`, `apiVersionNote`).
 
 This is deliberately the complement to the live-session Godot MCP tools: it is the
 one you run in CI and headless pipelines.

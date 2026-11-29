@@ -1,5 +1,6 @@
 import type { Node } from "web-tree-sitter";
 import { readSource, scriptFiles } from "../project/files.js";
+import { apiVersionNote, pinnedVersionFor } from "../project/godot-version.js";
 import { compareText } from "../project/walk.js";
 import { loadConfig, type ResolvedConfig } from "./config.js";
 import { lintSource } from "./engine.js";
@@ -9,6 +10,10 @@ export interface ProjectLintResult {
   root: string;
   /** Godot version declared in project.godot (also the default removed-api-usage target), or null. */
   godotVersion: string | null;
+  /** The bundled API data version removed-api-usage checks against by default, or null when there is none. */
+  apiVersion: string | null;
+  /** Set when apiVersion differs from godotVersion (e.g. the project is newer than the bundled data). */
+  apiVersionNote: string | null;
   fileCount: number;
   findings: Finding[];
   errorCount: number;
@@ -46,6 +51,8 @@ export async function lintProject(
   return {
     root,
     godotVersion: cfg.projectGodotVersion,
+    apiVersion: pinnedVersionFor(cfg.projectGodotVersion),
+    apiVersionNote: apiVersionNote(cfg.projectGodotVersion),
     fileCount: files.length,
     findings,
     ...severityCounts(findings),

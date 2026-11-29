@@ -102,6 +102,8 @@ export function renderPretty(res: CommandResult): string {
   const w = res.findings.filter((f) => f.severity === "warning").length;
   const i = res.findings.filter((f) => f.severity === "info").length;
   lines.push(`\n${res.findings.length} finding(s): ${e} error(s), ${w} warning(s), ${i} info.`);
+  const note = (res.payload as { apiVersionNote?: string | null } | undefined)?.apiVersionNote;
+  if (note) lines.push(`Note: ${note}`);
   return lines.join("\n").trimStart();
 }
 

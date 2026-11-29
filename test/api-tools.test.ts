@@ -40,9 +40,9 @@ describe("API tools (offline, in-memory, real artifacts)", () => {
     ]);
   });
 
-  it("api_symbol_lookup finds move_and_slide in both versions", async () => {
+  it("api_symbol_lookup finds move_and_slide in every pinned version", async () => {
     const out = parse(await client.callTool({ name: "api_symbol_lookup", arguments: { symbol: "move_and_slide" } }));
-    expect(out.versions).toEqual(["4.4", "4.5"]);
+    expect(out.versions).toEqual(["4.4", "4.5", "4.6", "4.7"]);
     expect(out.results["4.4"].matches.length).toBeGreaterThan(0);
     expect(out.results["4.5"].matches.length).toBeGreaterThan(0);
   });

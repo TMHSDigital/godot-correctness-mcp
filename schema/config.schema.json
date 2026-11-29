@@ -247,7 +247,9 @@
                   "type": "string",
                   "enum": [
                     "4.4",
-                    "4.5"
+                    "4.5",
+                    "4.6",
+                    "4.7"
                   ],
                   "description": "Godot version to check against (default: the version project.godot declares)."
                 },
@@ -255,7 +257,9 @@
                   "type": "string",
                   "enum": [
                     "4.4",
-                    "4.5"
+                    "4.5",
+                    "4.6",
+                    "4.7"
                   ],
                   "description": "Version the project is migrating from (default: the pinned version before the target)."
                 }

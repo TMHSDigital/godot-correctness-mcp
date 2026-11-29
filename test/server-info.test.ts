@@ -8,7 +8,7 @@ describe("getServerInfo", () => {
   it("reports name, pinned Godot versions, and a semver version", () => {
     const info = getServerInfo();
     expect(info.name).toBe(SERVER_NAME);
-    expect(info.godotVersions).toEqual(["4.4", "4.5"]);
+    expect(info.godotVersions).toEqual(["4.4", "4.5", "4.6", "4.7"]);
     expect(info.version).toMatch(/^\d+\.\d+\.\d+/);
   });
 

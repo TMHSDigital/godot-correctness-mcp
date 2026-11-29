@@ -7,6 +7,8 @@ compact, gzipped symbol databases committed under [`data/`](../data):
 |------|---------------|-------------|-----------------|
 | `data/godot-4.4.symbols.json.gz` | 4.4.1 | `4.4.1-stable` | `1c729738f42e43036a7147838aa9fa56d62101cf90884f315e1ab525e8e69d61` |
 | `data/godot-4.5.symbols.json.gz` | 4.5.2 | `4.5.2-stable` | `3766090865330ab2a0ed33594520394b711c620b1378f9223904faeef60f2f14` |
+| `data/godot-4.6.symbols.json.gz` | 4.6.3 | `4.6.3-stable` | `e39986a178d585ce7ac198fb8de6ea436366dc0cc00e594810c2e3e104c04b90` |
+| `data/godot-4.7.symbols.json.gz` | 4.7.2 | `4.7.2-stable` | `731980f9608d61333e5baf54a2ef17210acc7a538446c0cb9969f002aca1e953` |
 
 Each `.gz` decompresses to a JSON object whose exact provenance (full version,
 release tag, and the SHA-256 of the archive it was generated from) is recorded in
@@ -62,6 +64,10 @@ npx tsx scripts/generate-symbol-db.ts \
   --label 4.5 --tag 4.5.2-stable \
   --archive-name Godot_v4.5.2-stable_win64.exe.zip \
   --archive-sha256 3766090865330ab2a0ed33594520394b711c620b1378f9223904faeef60f2f14
+
+npx tsx scripts/generate-symbol-db.ts \n  --godot "E:/godot-toolchain/godot-4.6.3/Godot_v4.6.3-stable_win64_console.exe" \n  --label 4.6 --tag 4.6.3-stable \n  --archive-name Godot_v4.6.3-stable_win64.exe.zip \n  --archive-sha256 e39986a178d585ce7ac198fb8de6ea436366dc0cc00e594810c2e3e104c04b90
+
+npx tsx scripts/generate-symbol-db.ts \n  --godot "E:/godot-toolchain/godot-4.7.2/Godot_v4.7.2-stable_win64_console.exe" \n  --label 4.7 --tag 4.7.2-stable \n  --archive-name Godot_v4.7.2-stable_win64.exe.zip \n  --archive-sha256 731980f9608d61333e5baf54a2ef17210acc7a538446c0cb9969f002aca1e953
 ```
 
 The generator dumps the extension API into a temp directory, transforms it,
@@ -81,14 +87,15 @@ only when the DB shape itself changes.
 
 ## Adding a new minor version
 
-To add a new minor line (e.g. 4.6):
+To add a new minor line (e.g. 4.8):
 
-1. Download the build and regenerate with `--label 4.6` and its `--tag` /
+1. Download the build and regenerate with `--label 4.8` and its `--tag` /
    `--archive-name` / `--archive-sha256`, as above.
-2. Add `"4.6"` to `PINNED_GODOT_VERSIONS` in `src/capabilities.ts`. Without this,
+2. Add `"4.8"` to `PINNED_GODOT_VERSIONS` in `src/capabilities.ts`. Without this,
    `validate:artifacts` skips the new DB and no tool exposes it. Tool version
    enums, `api_diff` defaults, and `removed-api-usage` targets all derive from
    this list.
 3. Run `npm run generate:tools` (the tool schemas list the versions),
+   `npm run generate:schema` (the config schema lists them for `removed-api-usage`),
    `npm run validate:artifacts`, and `npm test`.
 4. Add the version to the provenance table above and to the README.

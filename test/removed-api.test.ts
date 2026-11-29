@@ -123,8 +123,30 @@ describe("removed-api-usage target inferred from project.godot", () => {
     expect(await ruleHits(project("v45", '"4.5", "Forward Plus"'))).toEqual({ version: "4.5", hits: [4] });
   });
 
-  it("uses the newest pinned version for a newer project", async () => {
-    expect(await ruleHits(project("v46", '"4.6", "Mobile"'))).toEqual({ version: "4.6", hits: [4] });
+  it("checks a 4.6 project against 4.6 data (get_rpc_config went away in 4.5)", async () => {
+    expect(await ruleHits(project("v46", '"4.6", "Mobile"'))).toEqual({ version: "4.6", hits: [] });
+  });
+
+  it("uses the newest pinned version for a newer project and says so; skips another major (#120)", async () => {
+    const src = "extends AudioEffectSpectrumAnalyzer\n\nfunc f() -> void:\n\tset_tap_back_pos(1.0)\n";
+    const at = (name: string, v: string): string => {
+      const root = project(name, `"${v}"`);
+      writeFileSync(join(root, "a.gd"), src);
+      return root;
+    };
+    const v47 = await lintProject(at("v47", "4.7"));
+    expect(v47).toMatchObject({ godotVersion: "4.7", apiVersion: "4.7", apiVersionNote: null });
+    expect(v47.findings.filter((f) => f.ruleId === RULE).map((f) => f.line)).toEqual([4]);
+
+    const v48 = await lintProject(at("v48", "4.8"));
+    expect(v48).toMatchObject({ godotVersion: "4.8", apiVersion: "4.7" });
+    expect(v48.apiVersionNote).toContain("newer than the newest bundled API data; API checks use 4.7");
+    expect(v48.findings.filter((f) => f.ruleId === RULE).map((f) => f.line)).toEqual([4]);
+
+    const v50 = await lintProject(at("v50", "5.0"));
+    expect(v50).toMatchObject({ godotVersion: "5.0", apiVersion: null });
+    expect(v50.apiVersionNote).toContain("removed-api-usage is skipped");
+    expect(v50.findings.filter((f) => f.ruleId === RULE)).toEqual([]);
   });
 
   it("is off for projects with no version feature or an older version", async () => {

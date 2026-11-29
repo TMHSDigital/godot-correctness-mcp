@@ -1,7 +1,7 @@
 [
   {
     "name": "server_info",
-    "description": "Report this server's version, the pinned Godot versions it targets (4.4, 4.5), and which correctness pillars (GDScript lint, API symbols, scene/resource analysis) are currently available. Takes no arguments.",
+    "description": "Report this server's version, the pinned Godot versions it targets (4.4, 4.5, 4.6, 4.7), and which correctness pillars (GDScript lint, API symbols, scene/resource analysis) are currently available. Takes no arguments.",
     "inputSchema": {
       "type": "object",
       "properties": {}
@@ -23,7 +23,9 @@
           "type": "string",
           "enum": [
             "4.4",
-            "4.5"
+            "4.5",
+            "4.6",
+            "4.7"
           ]
         },
         "kind": {
@@ -65,7 +67,9 @@
           "type": "string",
           "enum": [
             "4.4",
-            "4.5"
+            "4.5",
+            "4.6",
+            "4.7"
           ],
           "description": "Which Godot version to summarize"
         }
@@ -79,7 +83,7 @@
   },
   {
     "name": "api_diff",
-    "description": "Diff a Godot class or symbol between two versions (default 4.4 -> 4.5): what was added, removed, or had its signature changed, with old and new signatures side by side.",
+    "description": "Diff a Godot class or symbol between two versions (default 4.6 -> 4.7): what was added, removed, or had its signature changed, with old and new signatures side by side.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -89,19 +93,23 @@
           "description": "Class name (e.g. 'TileMap') or symbol (e.g. 'move_and_slide')"
         },
         "from": {
-          "description": "Base version (default 4.4)",
+          "description": "Base version (default 4.6)",
           "type": "string",
           "enum": [
             "4.4",
-            "4.5"
+            "4.5",
+            "4.6",
+            "4.7"
           ]
         },
         "to": {
-          "description": "Target version (default 4.5)",
+          "description": "Target version (default 4.7)",
           "type": "string",
           "enum": [
             "4.4",
-            "4.5"
+            "4.5",
+            "4.6",
+            "4.7"
           ]
         }
       },

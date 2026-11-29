@@ -3,9 +3,9 @@ import { GRAMMAR_WASM_PATH, symbolDbPath } from "./package-paths.js";
 
 /**
  * Godot minor versions this server carries symbol data for. Deliberately
- * narrow: the server targets 4.4 and 4.5 and nothing older. See README non-goals.
+ * narrow: the server targets 4.4 through 4.7 and nothing older. See README non-goals.
  */
-export const PINNED_GODOT_VERSIONS = ["4.4", "4.5"] as const;
+export const PINNED_GODOT_VERSIONS = ["4.4", "4.5", "4.6", "4.7"] as const;
 
 export type GodotVersion = (typeof PINNED_GODOT_VERSIONS)[number];
 
