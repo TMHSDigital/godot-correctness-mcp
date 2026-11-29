@@ -31,7 +31,7 @@ jobs:
       # release. CI never writes to main; bump the version in package.json
       # before pushing. A GITHUB_TOKEN release does not trigger publish.yml,
       # so this job dispatches it explicitly afterward.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Tag exactly the commit CI tested.
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}

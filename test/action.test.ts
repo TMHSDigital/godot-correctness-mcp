@@ -1,9 +1,9 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const read = (rel: string): string => readFileSync(new URL(`../${rel}`, import.meta.url), "utf-8");
 
-describe("GitHub Action (#125)", () => {
+describe("GitHub Action and workflow pins (#125, #117)", () => {
   const action = read("action.yml");
   const inputs = [...action.split("\noutputs:")[0]!.split("\ninputs:")[1]!.matchAll(/^ {2}([a-z-]+):$/gm)].map((m) => m[1]!);
 
@@ -19,6 +19,16 @@ describe("GitHub Action (#125)", () => {
   it("pins third-party actions to commit SHAs", () => {
     const uses = [...action.matchAll(/uses: (\S+)/g)].map((m) => m[1]!);
     expect(uses.length).toBeGreaterThan(0);
+    for (const u of uses) expect(u).toMatch(/@[0-9a-f]{40}$/);
+  });
+
+  it("workflows pin third-party actions to commit SHAs too (#117)", () => {
+    const dir = new URL("../.github/workflows/", import.meta.url);
+    const uses = readdirSync(dir)
+      .filter((f) => f.endsWith(".yml"))
+      .flatMap((f) => [...readFileSync(new URL(f, dir), "utf-8").matchAll(/uses: (\S+)/g)].map((m) => `${f}: ${m[1]}`))
+      .filter((u) => !u.endsWith(": ./"));
+    expect(uses.length).toBeGreaterThan(5);
     for (const u of uses) expect(u).toMatch(/@[0-9a-f]{40}$/);
   });
 

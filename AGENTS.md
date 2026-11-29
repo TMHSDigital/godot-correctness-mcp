@@ -36,6 +36,8 @@ This is an MCP server (plus the `gdcorrect` CLI) for offline static correctness 
 
 ## CI/CD workflows
 
+Every third-party action in `.github/workflows/` and `action.yml` is pinned to a full commit SHA with a `# vX.Y.Z` comment. There is no Dependabot; to update an action, resolve the new release tag to its commit (`gh api repos/<owner>/<repo>/git/ref/tags/<tag>`, dereferencing annotated tags) and replace both the SHA and the comment. `test/action.test.ts` fails if `action.yml` or a workflow uses an unpinned action.
+
 ### `ci.yml` (runs on PR and push to main)
 
 Builds, typechecks, and runs the test suite on Node 22 and 24, on Ubuntu and Windows:
