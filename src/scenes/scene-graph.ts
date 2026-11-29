@@ -1,6 +1,7 @@
 import { relative } from "node:path";
 import type { ResolvedConfig } from "../lint/config.js";
 import { resourceRefPattern, sectionsOfKind, type GodotFile, type GodotSection } from "../godot/text-format.js";
+import type { SceneRuleId } from "../lint/catalog.js";
 import type { Finding } from "../lint/types.js";
 import { runMemo, tryReadSource } from "../project/files.js";
 import { availableVersions, loadSymbolDb } from "../symbols/db.js";
@@ -8,7 +9,7 @@ import type { SymbolDb } from "../symbols/schema.js";
 import { toPosix } from "../project/walk.js";
 import { extResourceScripts } from "./resolve.js";
 
-function finding(file: string, line: number, ruleId: string, message: string, suggestion: string): Finding {
+function finding(file: string, line: number, ruleId: SceneRuleId, message: string, suggestion: string): Finding {
   return { file, line, col: 1, ruleId, severity: "error", message, suggestion };
 }
 

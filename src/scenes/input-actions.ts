@@ -1,5 +1,6 @@
 import { codeLines } from "../gdscript/comments.js";
 import { applySuppressions } from "../lint/suppressions.js";
+import type { SceneRuleId } from "../lint/catalog.js";
 import type { Finding } from "../lint/types.js";
 import type { ResolvedConfig } from "../lint/config.js";
 import { readSource, scriptFiles } from "../project/files.js";
@@ -86,7 +87,7 @@ export function checkInputActionUsage(
             file: rel,
             line: i + 1,
             col: argsStart + arg.offset + quoteAt + 1,
-            ruleId: "project-input-action-undefined",
+            ruleId: "project-input-action-undefined" satisfies SceneRuleId,
             severity: "warning",
             message: `Input action "${name}" is not defined in project.godot [input].`,
             suggestion: "Fix the action name or add the action in Project Settings > Input Map.",

@@ -11,32 +11,41 @@ export interface RuleInfo {
   description: string;
 }
 
-/** Rule ids reported by the scene, project and registry checks (not GDScript lint rules). */
-export const SCENE_RULES: readonly RuleInfo[] = [
-  ["scene-missing-ext-resource-id", "error", "ExtResource(\"id\") reference with no matching [ext_resource]."],
-  ["scene-duplicate-resource-id", "error", "Two [ext_resource] sections share an id."],
-  ["scene-ext-resource-missing", "error", "[ext_resource] path (or its uid target) does not exist."],
-  ["scene-ext-resource-path-stale", "warning", "[ext_resource] path is missing but its uid resolves elsewhere."],
-  ["scene-ext-resource-uid-mismatch", "warning", "[ext_resource] uid belongs to a different file than its path."],
-  ["scene-ext-resource-uid-unknown", "warning", "uid-only [ext_resource] matches no uid in the project."],
-  ["scene-missing-sub-resource-id", "error", "SubResource(\"id\") reference with no matching [sub_resource]."],
-  ["scene-node-parent-missing", "error", "[node] parent path is not declared in the scene."],
-  ["scene-connection-method-missing", "error", "[connection] targets a method that does not exist on the target script."],
-  ["scene-node-path-missing", "warning", "$Path / get_node(\"...\") literal does not exist in a scene using the script."],
-  ["project-missing", "error", "No project.godot at the project root."],
-  ["project-main-scene-missing", "error", "run/main_scene does not resolve to an existing scene."],
-  ["project-autoload-missing", "error", "[autoload] entry points at a missing file."],
-  ["project-input-malformed", "warning", "[input] action is not a well-formed dictionary."],
-  ["project-input-action-undefined", "warning", "Input action name used in a script is not defined in [input]."],
-  ["registry-parse-error", "error", "Registry .tres is not a valid Godot text resource."],
-  ["registry-script-missing", "error", "Registry resource script does not resolve to an existing .gd."],
-  ["registry-dangling-path", "error", "Registry property that looks like a resource path points at a missing file."],
-  ["registry-dir-missing", "error", "registryDirs entry does not exist or lies outside the project root."],
-].map(([id, defaultSeverity, description]) => ({
-  id: id as string,
+/**
+ * The scene, project and registry checks (not GDScript lint rules), keyed by
+ * id. Emitters take a `SceneRuleId`, so a typo or an id missing here is a
+ * compile error rather than a rule users cannot configure.
+ */
+const SCENE_RULE_DEFS = {
+  "scene-missing-ext-resource-id": ["error", "ExtResource(\"id\") reference with no matching [ext_resource]."],
+  "scene-duplicate-resource-id": ["error", "Two [ext_resource] sections share an id."],
+  "scene-ext-resource-missing": ["error", "[ext_resource] path (or its uid target) does not exist."],
+  "scene-ext-resource-path-stale": ["warning", "[ext_resource] path is missing but its uid resolves elsewhere."],
+  "scene-ext-resource-uid-mismatch": ["warning", "[ext_resource] uid belongs to a different file than its path."],
+  "scene-ext-resource-uid-unknown": ["warning", "uid-only [ext_resource] matches no uid in the project."],
+  "scene-missing-sub-resource-id": ["error", "SubResource(\"id\") reference with no matching [sub_resource]."],
+  "scene-node-parent-missing": ["error", "[node] parent path is not declared in the scene."],
+  "scene-connection-method-missing": ["error", "[connection] targets a method that does not exist on the target script."],
+  "scene-node-path-missing": ["warning", "$Path / get_node(\"...\") literal does not exist in a scene using the script."],
+  "project-missing": ["error", "No project.godot at the project root."],
+  "project-main-scene-missing": ["error", "run/main_scene does not resolve to an existing scene."],
+  "project-autoload-missing": ["error", "[autoload] entry points at a missing file."],
+  "project-input-malformed": ["warning", "[input] action is not a well-formed dictionary."],
+  "project-input-action-undefined": ["warning", "Input action name used in a script is not defined in [input]."],
+  "registry-parse-error": ["error", "Registry .tres is not a valid Godot text resource."],
+  "registry-script-missing": ["error", "Registry resource script does not resolve to an existing .gd."],
+  "registry-dangling-path": ["error", "Registry property that looks like a resource path points at a missing file."],
+  "registry-dir-missing": ["error", "registryDirs entry does not exist or lies outside the project root."],
+} as const satisfies Record<string, readonly [Severity, string]>;
+
+/** Rule ids reported by the scene, project and registry checks. */
+export type SceneRuleId = keyof typeof SCENE_RULE_DEFS;
+
+export const SCENE_RULES: readonly RuleInfo[] = Object.entries(SCENE_RULE_DEFS).map(([id, [defaultSeverity, description]]) => ({
+  id,
   pillar: "scenes" as const,
-  defaultSeverity: defaultSeverity as Severity,
-  description: description as string,
+  defaultSeverity,
+  description,
 }));
 
 /** Every rule id gdcorrect can report, lint rules first, in stable order. */

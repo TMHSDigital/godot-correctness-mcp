@@ -9,6 +9,7 @@ import {
   type GodotSection,
 } from "../godot/text-format.js";
 import { applyRuleConfig, CONFIG_FILENAME, loadConfig, type ResolvedConfig } from "../lint/config.js";
+import type { SceneRuleId } from "../lint/catalog.js";
 import type { Finding, Severity } from "../lint/types.js";
 import { projectFiles, readSource, tryReadSource } from "../project/files.js";
 import type { CheckScope } from "../project/narrow.js";
@@ -22,7 +23,7 @@ import type { UidIndex } from "./uids.js";
 function finding(
   file: string,
   line: number,
-  ruleId: string,
+  ruleId: SceneRuleId,
   severity: Severity,
   message: string,
   suggestion: string,

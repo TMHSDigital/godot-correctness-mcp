@@ -5,6 +5,7 @@ import { relative } from "node:path";
 import { parseGodotFile } from "../godot/text-format.js";
 import { applyRuleConfig, loadConfig, type ResolvedConfig } from "../lint/config.js";
 import { applySuppressions } from "../lint/suppressions.js";
+import type { SceneRuleId } from "../lint/catalog.js";
 import type { Finding } from "../lint/types.js";
 import { projectFiles, readSource, runMemo, scriptFiles } from "../project/files.js";
 import type { CheckScope } from "../project/narrow.js";
@@ -157,7 +158,7 @@ export async function validateNodePaths(root: string, config?: ResolvedConfig, s
         file: rel,
         line: use.line,
         col: use.col,
-        ruleId: "scene-node-path-missing",
+        ruleId: "scene-node-path-missing" satisfies SceneRuleId,
         severity: "warning",
         message: `Node path "${use.path}" does not exist under this script's node in ${scenes}.`,
         suggestion: "Fix the path, rename the node, or (if the node is added at runtime) suppress with # gdcorrect-ignore[scene-node-path-missing].",
