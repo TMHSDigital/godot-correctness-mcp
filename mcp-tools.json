@@ -121,7 +121,7 @@
   },
   {
     "name": "lint_file",
-    "description": "Lint a single GDScript (.gd) file against the default ruleset. 'path' is required; pass 'source' to lint unsaved text instead of reading the file. Config is loaded from the nearest ancestor directory containing godot-correctness.config.json or project.godot (the project root), the same config lint_project uses. Returns a findings array.",
+    "description": "Lint a single GDScript (.gd) file with the project's rules and config. 'path' is required; pass 'source' to lint unsaved text instead of reading the file. Config is loaded from the nearest ancestor directory containing godot-correctness.config.json or project.godot (the project root), the same config lint_project uses. Returns a findings array.",
     "inputSchema": {
       "type": "object",
       "properties": {

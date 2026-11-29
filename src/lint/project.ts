@@ -8,7 +8,7 @@ import type { Finding } from "./types.js";
 
 export interface ProjectLintResult {
   root: string;
-  /** Godot version declared in project.godot (also the default removed-api-usage target), or null. */
+  /** Godot version declared in project.godot, or null. `apiVersion` is the data version actually checked against. */
   godotVersion: string | null;
   /** The bundled API data version removed-api-usage checks against by default, or null when there is none. */
   apiVersion: string | null;

@@ -63,7 +63,9 @@ exists: these failures are invisible until a runtime scene load.
 
 A value is treated as a resource path when it is a string that is `res://`-prefixed,
 ends in `.tscn`/`.tres`/`.gd`/`.res`/`.scn`, or whose property name matches
-`pathPropertyPatterns`.
+`pathPropertyPatterns`. Two limits: a value matched only by `pathPropertyPatterns` is
+checked only when it also contains `/` (so `icon_texture = "icon.png"` is not checked),
+and `uid://` strings in registry properties are not resolved.
 
 ### project_report (`gdcorrect report`)
 Aggregates all of the above plus GDScript lint into one JSON report with

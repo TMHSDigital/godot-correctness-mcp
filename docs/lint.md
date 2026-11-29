@@ -22,7 +22,8 @@ exposed both as MCP tools (`lint_file`, `lint_project`) and as a CI-first CLI
 | `removed-api-usage` | warning | Target version from `project.godot` `config/features` (or `targetVersion`). Engine API that was removed in the target Godot version, calls whose argument count becomes invalid, and overrides of engine virtuals that were removed or changed arity. See below. |
 
 Detection is deliberately conservative: for a CI gate, false positives are worse
-than misses. Only `error`-severity findings fail the CLI (exit 1).
+than misses. The CLI exits 1 when a finding is at or above `--fail-on` (default
+`error`), and 2 on a usage, config, or tool error.
 
 ## Configuration
 
@@ -186,4 +187,5 @@ or tool error.
 - run: npx -y -p @tmhs/godot-correctness-mcp@^0.3 gdcorrect lint . --format json
 ```
 
-The step fails the job (exit 1) when any `error`-severity finding is present.
+The step fails the job (exit 1) when a finding is at or above `--fail-on` (default
+`error`), and exits 2 on a usage, config, or tool error.

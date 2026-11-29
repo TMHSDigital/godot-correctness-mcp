@@ -31,7 +31,7 @@ func _exit_tree() -> void:
 ```
 
 This server's `connect-without-disconnect` lint rule flags `connect()` in
-`_ready()` when there is no matching `disconnect()` and no `CONNECT_ONE_SHOT`.
+`_ready()` when the file has no `disconnect()` call at all and no `CONNECT_ONE_SHOT`.
 
 ## await a signal instead of polling
 

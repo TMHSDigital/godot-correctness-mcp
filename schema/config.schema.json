@@ -177,7 +177,7 @@
         },
         "connect-without-disconnect": {
           "type": "object",
-          "description": "Signal connected in _ready() with no matching disconnect or one-shot flag. Default severity: info.",
+          "description": "Signal connected in _ready() with no disconnect() anywhere in the file and no one-shot flag. Default severity: info.",
           "properties": {
             "enabled": {
               "type": "boolean",

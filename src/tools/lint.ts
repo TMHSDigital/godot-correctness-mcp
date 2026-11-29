@@ -18,7 +18,7 @@ export function registerLintTools(server: McpServer): void {
     "lint_file",
     {
       description:
-        "Lint a single GDScript (.gd) file against the default ruleset. 'path' is required; " +
+        "Lint a single GDScript (.gd) file with the project's rules and config. 'path' is required; " +
         "pass 'source' to lint unsaved text instead of reading the file. Config is loaded " +
         "from the nearest ancestor directory containing godot-correctness.config.json or " +
         "project.godot (the project root), the same config lint_project uses. Returns a " +

@@ -40,6 +40,8 @@ one you run in CI and headless pipelines.
 
 ## Installation
 
+Requires Node.js 22 or newer.
+
 As an MCP server (Claude Desktop / Cursor `mcpServers` config):
 
 ```json
@@ -63,8 +65,8 @@ npx -y -p @tmhs/godot-correctness-mcp@^0.3 gdcorrect lint . --format json
 
 **Tools:** `server_info`; `api_symbol_lookup`, `api_class_summary`, `api_diff`;
 `lint_file`, `lint_project`, `list_rules`; `validate_scenes`, `validate_project_config`,
-`validate_registries`, `project_report`; `apply_fixes`. The lint, validate, and report tools take an
-optional `baseline` file (the one `gdcorrect --write-baseline` writes) to return only new
+`validate_registries`, `project_report`; `apply_fixes`. `lint_project`, the `validate_*` tools,
+`project_report`, and `apply_fixes` take an optional `baseline` file (the one `gdcorrect --write-baseline` writes) to return only new
 findings; `list_rules` (and `gdcorrect rules`) lists every rule id with its default and
 per-project severity. Project-wide tools return at most 500 findings per call by default
 (counts always cover everything): page with `maxFindings` and `offset` (a `page` object
@@ -79,13 +81,14 @@ resources, signal hygiene, typed GDScript, preload vs load).
 
 `gdcorrect <command> <projectPath> [options]`, where `<command>` is
 `lint`, `validate-scenes`, `validate-project`, `validate-registries`, or `report`
-(`gdcorrect --help` lists them all).
+(`gdcorrect --help` lists them all). `gdcorrect rules [projectPath]` lists every rule id
+with its default and effective severity; it takes only `--format json|pretty`.
 
 | Option | Meaning |
 |--------|---------|
 | `-f`, `--format json\|pretty\|sarif\|github` | Output format (default `json`). `sarif` emits SARIF 2.1.0 for GitHub code scanning; `github` prints workflow-command annotations that show inline on pull requests with no upload step. |
 | `--fail-on error\|warning\|info\|none` | Lowest severity that fails the run (default `error`). |
-| `--baseline <file>` / `--write-baseline <file>` | Report only new findings / record the current ones (see below). |
+| `--baseline <file>` / `--write-baseline <file>` | Report only new findings / record the current ones (see below). A relative path resolves against the current directory (the MCP `baseline` argument resolves against the project root). |
 | `--fix` | `lint` only: apply machine-applicable fixes in place (`missing-onready` adds `@onready`), then report what remains. With `--baseline`, findings in the baseline are not fixed. Add `--dry-run` to print the fixes as a unified diff and write nothing. |
 | `--files a.gd,b.tscn` / `--changed-since <git-ref>` | Check just these files, or files changed since a ref (plus uncommitted and untracked ones). Handy for pre-commit hooks and PR CI. `lint` checks the given scripts; scene checks cover the given scenes plus every scene that attaches a given script (and node paths in those scripts); `project.godot` checks run only when `project.godot` is given (input actions are checked in the given scripts); registry checks cover the given `.tres` files; `report` combines all of these. `--files` paths resolve against the current directory or the project root; paths the command does not check are reported on stderr, and a run where none match is a usage error (exit 2). The MCP project tools take the same `files` and `changedSince` arguments. |
 | `-h`, `--help` / `-v`, `--version` | Help / package version. |

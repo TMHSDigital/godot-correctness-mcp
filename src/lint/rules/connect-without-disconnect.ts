@@ -8,7 +8,7 @@ import type { Rule } from "../types.js";
  */
 export const connectWithoutDisconnect: Rule = {
   id: "connect-without-disconnect",
-  description: "Signal connected in _ready() with no matching disconnect or one-shot flag.",
+  description: "Signal connected in _ready() with no disconnect() anywhere in the file and no one-shot flag.",
   defaultSeverity: "info",
   check(ctx) {
     const hasDisconnect = [...walk(ctx.root)].some(

@@ -3,7 +3,7 @@
 Planned work not yet implemented. See [ROADMAP.md](ROADMAP.md) for the shipped
 milestones.
 
-## v0.2
+## Next
 
 ### `signal-callback-arity` lint rule
 
@@ -29,4 +29,4 @@ Design notes:
   statically resolvable, to keep the zero-false-positive posture of the CI gate.
 - Likely severity: `warning`.
 
-Not implemented in v0.1.0.
+Not implemented yet (it did not ship in 0.2 or 0.3).
